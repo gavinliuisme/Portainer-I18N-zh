@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Portainer 汉化 v3（2849 词条 + 正则动态 · 无闪烁）
 // @namespace    https://github.com/eysp/portainer-ce
-// @version      3.0.0
+// @version      3.1.0
 // @description  Portainer CE/BE 站点中文汉化：2849 条静态精确词库（提取自 eysp/portainer-ce 全量汉化）+ 正则动态匹配（容器状态 Up X hours、相对时间 X ago、分页、选择计数等）。document-start 注入、绘制前同步替换，无英文闪烁。
 // @author       eysp (词库来源) / portainer-zh (引擎)
 // @run-at       document-start
@@ -158,11 +158,27 @@
   // ==================== 4. DOM 翻译 ====================
   const SKIP_TAGS = new Set([
     'SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'PRE', 'CODE', 'TEXTAREA',
-    'IFRAME', 'CANVAS', 'SVG', 'OBJECT', 'EMBED'
+    'IFRAME', 'CANVAS', 'SVG', 'OBJECT', 'EMBED', 'KBD', 'SAMP', 'VAR', 'MATH'
   ]);
   // 代码编辑器（CodeMirror/Monaco）与用户可编辑区域一律跳过，避免破坏 YAML 编辑器
   const SKIP_SELECTOR = '.cm-editor, .CodeMirror, .monaco-editor, [contenteditable="true"], [contenteditable=""]';
+  // 供 closest 使用的祖先级跳过判定（标签 + 选择器合并）:
+  // CodeMirror 是增量更新——它直接修改已有文本节点的 nodeValue（characterData）而不是重建 DOM，
+  // 因此 observer 的 characterData/attributes/新增裸文本分支必须逐个做祖先跳过检查，
+  // 否则会绕过 TreeWalker 的子树剪枝，把堆栈 YAML 里的键名翻译掉
+  const SKIP_CLOSEST = SKIP_SELECTOR +
+    ', script, style, noscript, template, pre, code, textarea, iframe, canvas, svg, kbd, samp, var, math, object, embed';
+  function isSkippedNode(node) {
+    const el = node.nodeType === 1 ? node : node.parentElement;
+    return !!(el && el.closest(SKIP_CLOSEST));
+  }
   const ATTRS = ['placeholder', 'title', 'aria-label', 'data-original-title'];
+
+  // YAML/compose 键行防线（独立于编辑器跳过的第二道保险，兜住非编辑器区域的 YAML 展示）：
+  // "services:" / "image: nginx" / "network_mode: host" 等全小写键形态在 Portainer UI 文本中不存在
+  // （UI 标签均为 Title Case，如 "Status: Running"，不受影响）
+  const YAML_SHAPE_RE = /^[a-z0-9_.-]+:(\s|$)/;
+  const YAML_LIST_RE = /^-\s+\S/;
 
   function translateAttr(el, name) {
     const v = el.getAttribute(name);
@@ -176,6 +192,8 @@
     if (!raw) return;
     const trimmed = raw.trim();
     if (!trimmed || trimmed.length > 300 || !/[A-Za-z]/.test(trimmed)) return;
+    // YAML/compose 键行与列表项不翻译（保持用户文件可复制可用）
+    if (YAML_SHAPE_RE.test(trimmed) || YAML_LIST_RE.test(trimmed)) return;
     const t = lookup(raw);
     if (!t) return;
     // 保留节点原有的首尾空白，替换后布局不抖动
@@ -187,8 +205,11 @@
 
   function translateSubtree(root) {
     if (!root) return;
-    if (root.nodeType === 3) { translateText(root); return; }
+    if (root.nodeType === 3) { if (!isSkippedNode(root)) translateText(root); return; }
     if (root.nodeType !== 1) return;
+    // 根节点自身/其祖先在跳过区域内（如 CodeMirror 新插入的行 .cm-line）：整段放弃。
+    // 子树内部由下方 TreeWalker filter 剪枝，不再逐节点 closest，保证全量扫描性能
+    if (root.closest(SKIP_CLOSEST)) return;
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
       acceptNode(node) {
         if (node.nodeType === 3) return NodeFilter.FILTER_ACCEPT;        // 文本节点：翻译
@@ -215,16 +236,21 @@
     try {
       for (let i = 0; i < mutations.length; i++) {
         const m = mutations[i];
-        if (m.type === 'characterData') { translateText(m.target); continue; }
+        if (m.type === 'characterData') {
+          // CodeMirror 增量更新走这里：必须先确认不在编辑器/跳过区域内
+          if (!isSkippedNode(m.target)) translateText(m.target);
+          continue;
+        }
         if (m.type === 'attributes') {
-          if (m.target.nodeType === 1 && m.attributeName) translateAttr(m.target, m.attributeName);
+          if (m.target.nodeType === 1 && m.attributeName && !isSkippedNode(m.target))
+            translateAttr(m.target, m.attributeName);
           continue;
         }
         // childList：仅处理新增节点（逐节点翻译，不做全量重扫）
         const added = m.addedNodes;
         for (let j = 0; j < added.length; j++) {
           const n = added[j];
-          if (n.nodeType === 3) translateText(n);
+          if (n.nodeType === 3) { if (!isSkippedNode(n)) translateText(n); }
           else if (n.nodeType === 1) translateSubtree(n);
         }
       }
@@ -276,7 +302,7 @@
   // 调试钩子
   try {
     window.__portainerZh = {
-      version: '3.0.0',
+      version: '3.1.0',
       dictSize: Object.keys(DICT).length,
       lookup: (k) => lookup(k),
       translateAll: translateAll
