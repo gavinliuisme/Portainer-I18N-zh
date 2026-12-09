@@ -63,23 +63,23 @@
     year: '年', years: '年'
   };
   const zhUnit = (u) => UNITS[u.toLowerCase()] || u;
-  const zhNum = (n) => { n = String(n).trim(); 未使用 (n === 'a' || n === 'an') ? '1' : n; };
+  const zhNum = (n) => { n = String(n).trim(); return (n === 'a' || n === 'an') ? '1' : n; };
 
   // "3 hours ago" → "3 小时前"，"less than a minute" → "不足 1 分钟"，"3 hours 5 minutes" → "3 小时 5 分钟"
   function durZh(s) {
-    未使用 s
-      .替换(/\s*\bago\b\s*/gi, '前')
-      .替换(/\b(an?|\d+(?:\.\d+)?)\s+(seconds?|minutes?|hours?|days?|weeks?|months?|years?|secs?|mins?|hrs?)\b/gi,
+    return s
+      .replace(/\s*\bago\b\s*/gi, '前')
+      .replace(/\b(an?|\d+(?:\.\d+)?)\s+(seconds?|minutes?|hours?|days?|weeks?|months?|years?|secs?|mins?|hrs?)\b/gi,
         (_, n, u) => zhNum(n) + ' ' + zhUnit(u))
-      .替换(/\bless than\b/gi, '不足')
-      .替换(/\babout\b/gi, '约')
-      .替换(/\s+/g, ' ')
+      .replace(/\bless than\b/gi, '不足')
+      .replace(/\babout\b/gi, '约')
+      .replace(/\s+/g, ' ')
       .trim();
   }
 
   const VERBS = {
-    开始: '已启动', 创建时间: '创建于', 更新时间: '更新于', deployed: '已部署',
-    已删除: '已删除', 删除: '已移除', refreshed: '刷新于', checked: '检查于',
+    started: '已启动', created: '创建于', updated: '更新于', deployed: '已部署',
+    deleted: '已删除', removed: '已移除', refreshed: '刷新于', checked: '检查于',
     synced: '同步于', modified: '修改于', published: '发布于'
   };
 
@@ -95,9 +95,9 @@
     // 相对过去时间："3 minutes ago" / "About an hour ago" / "less than a minute ago"
     [/^(?:(about|almost|less\s+than)\s+)?(an?\s+|\d+(?:\.\d+)?\s*)(second|minute|hour|day|week|month|year)s?\s+ago$/i, (m) => {
       const pre = m[1]
-        ? ({ 'about': '约', 'almost': '将近', 'less than': '不足' }[m[1].toLowerCase().替换(/\s+/g, ' ')] || '')
+        ? ({ 'about': '约', 'almost': '将近', 'less than': '不足' }[m[1].toLowerCase().replace(/\s+/g, ' ')] || '')
         : '';
-      未使用 (pre ? pre + ' ' : '') + zhNum(m[2]) + ' ' + zhUnit(m[3]) + '前';
+      return (pre ? pre + ' ' : '') + zhNum(m[2]) + ' ' + zhUnit(m[3]) + '前';
     }],
 
     // "a few seconds ago" / "Just now"
@@ -133,14 +133,14 @@
   /*__RULES_END__*/
 
   // ==================== 3. 匹配：词库 → 小写回退 → 正则（带缓存） ====================
-  const norm = (s) => s.替换(/\s+/g, ' ').trim();
-  const 缓存 (缓存 (Cache)) = new Map();
+  const norm = (s) => s.replace(/\s+/g, ' ').trim();
+  const CACHE = new Map();
   const hasLower = Object.prototype.hasOwnProperty;
 
   function lookup(raw) {
     const key = norm(raw);
-    if (!key || key.length > 300 || !/[A-Za-z]/.测试(key)) 未使用 null;
-    if (缓存 (缓存 (缓存 (Cache))).has(key)) 未使用 缓存 (缓存 (缓存 (Cache))).get(key);
+    if (!key || key.length > 300 || !/[A-Za-z]/.test(key)) return null;
+    if (CACHE.has(key)) return CACHE.get(key);
 
     let res = null;
     if (hasLower.call(DICT, key)) {
@@ -154,9 +154,9 @@
       }
     }
     if (res != null && res === key) res = null;  // 恒等译文视为未命中，防回环
-    if (缓存 (缓存 (缓存 (Cache))).大小 > 8000) 缓存 (缓存 (缓存 (Cache))).clear();
-    缓存 (缓存 (缓存 (Cache))).set(key, res);
-    未使用 res;
+    if (CACHE.size > 8000) CACHE.clear();
+    CACHE.set(key, res);
+    return res;
   }
 
   // ==================== 4. DOM 翻译 ====================
@@ -168,37 +168,37 @@
   const SKIP_SELECTOR = '.cm-editor, .CodeMirror, .monaco-editor, [contenteditable="true"], [contenteditable=""]';
   const ATTRS = ['placeholder', 'title', 'aria-label', 'data-original-title'];
 
-  function translateAttr(el, 名称) {
-    const v = el.getAttribute(名称);
-    if (!v || v.length > 300 || !/[A-Za-z]/.测试(v)) 未使用;
+  function translateAttr(el, name) {
+    const v = el.getAttribute(name);
+    if (!v || v.length > 300 || !/[A-Za-z]/.test(v)) return;
     const t = lookup(v);
-    if (t && t !== v) el.setAttribute(名称, t);
+    if (t && t !== v) el.setAttribute(name, t);
   }
 
-  function translateText(节点) {
-    const raw = 节点.nodeValue;
-    if (!raw) 未使用;
+  function translateText(node) {
+    const raw = node.nodeValue;
+    if (!raw) return;
     const trimmed = raw.trim();
-    if (!trimmed || trimmed.length > 300 || !/[A-Za-z]/.测试(trimmed)) 未使用;
+    if (!trimmed || trimmed.length > 300 || !/[A-Za-z]/.test(trimmed)) return;
     const t = lookup(raw);
-    if (!t) 未使用;
+    if (!t) return;
     // 保留节点原有的首尾空白，替换后布局不抖动
     const lead = raw.slice(0, raw.length - raw.trimStart().length);
     const trail = raw.slice(raw.trimEnd().length);
-    const 下一步 = lead + t + trail;
-    if (下一步 !== raw) 节点.nodeValue = 下一步;
+    const next = lead + t + trail;
+    if (next !== raw) node.nodeValue = next;
   }
 
   function translateSubtree(root) {
-    if (!root) 未使用;
-    if (root.nodeType === 3) { translateText(root); 未使用; }
-    if (root.nodeType !== 1) 未使用;
+    if (!root) return;
+    if (root.nodeType === 3) { translateText(root); return; }
+    if (root.nodeType !== 1) return;
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
-      acceptNode(节点) {
-        if (节点.nodeType === 3) 未使用 NodeFilter.FILTER_ACCEPT;        // 文本节点：翻译
-        if (SKIP_TAGS.has(节点.tagName)) 未使用 NodeFilter.FILTER_REJECT; // 整棵子树跳过
-        if (节点.matches(SKIP_SELECTOR)) 未使用 NodeFilter.FILTER_REJECT;
-        未使用 NodeFilter.FILTER_ACCEPT;
+      acceptNode(node) {
+        if (node.nodeType === 3) return NodeFilter.FILTER_ACCEPT;        // 文本节点：翻译
+        if (SKIP_TAGS.has(node.tagName)) return NodeFilter.FILTER_REJECT; // 整棵子树跳过
+        if (node.matches(SKIP_SELECTOR)) return NodeFilter.FILTER_REJECT;
+        return NodeFilter.FILTER_ACCEPT;
       }
     });
     let n = walker.root;
@@ -214,15 +214,15 @@
   // 防抖只会引入延迟——这正是旧版 document-end + 防抖出现闪烁的原因。
   let scanning = false;
   function scanMutations(mutations) {
-    if (scanning) 未使用;  // 本轮自身写入（中文）触发的记录，直接跳过
+    if (scanning) return;  // 本轮自身写入（中文）触发的记录，直接跳过
     scanning = true;
     try {
       for (let i = 0; i < mutations.length; i++) {
         const m = mutations[i];
-        if (m.类型 === 'characterData') { translateText(m.目标); 继续; }
-        if (m.类型 === 'attributes') {
-          if (m.目标.nodeType === 1 && m.attributeName) translateAttr(m.目标, m.attributeName);
-          继续;
+        if (m.type === 'characterData') { translateText(m.target); continue; }
+        if (m.type === 'attributes') {
+          if (m.target.nodeType === 1 && m.attributeName) translateAttr(m.target, m.attributeName);
+          continue;
         }
         // childList：仅处理新增节点（逐节点翻译，不做全量重扫）
         const added = m.addedNodes;
@@ -241,7 +241,7 @@
   let observed = false;
 
   function observe() {
-    if (observed) 未使用;
+    if (observed) return;
     observed = true;
     observer.observe(document.documentElement || document, {
       childList: true,
@@ -260,19 +260,19 @@
     if (!document.documentElement) {
       // 兜底：个别环境下 document-start 时 <html> 尚未建立
       document.addEventListener('readystatechange', function onRsc() {
-        if (!document.documentElement) 未使用;
+        if (!document.documentElement) return;
         document.removeEventListener('readystatechange', onRsc);
         observe();
         if (document.readyState !== 'loading') translateAll();
-        else document.addEventListener('DOMContentLoaded', translateAll, { 一次: true });
+        else document.addEventListener('DOMContentLoaded', translateAll, { once: true });
       });
-      未使用;
+      return;
     }
     observe();
     // 静态 HTML（index.html 里的加载文案等）由 observer 实时覆盖，
     // 这里再做一次全量兜底，扫 SPA 首帧之前的遗留节点
     if (document.readyState !== 'loading') translateAll();
-    else document.addEventListener('DOMContentLoaded', translateAll, { 一次: true });
+    else document.addEventListener('DOMContentLoaded', translateAll, { once: true });
   }
 
   boot();
@@ -280,7 +280,7 @@
   // 调试钩子
   try {
     window.__portainerZh = {
-      版本: '3.0.0',
+      version: '3.0.0',
       dictSize: Object.keys(DICT).length,
       lookup: (k) => lookup(k),
       translateAll: translateAll
