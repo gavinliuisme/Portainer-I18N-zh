@@ -4,10 +4,6 @@
 // @version      3.0.0
 // @description  Portainer CE/BE 站点中文汉化：2849 条静态精确词库（提取自 eysp/portainer-ce 全量汉化）+ 正则动态匹配（容器状态 Up X hours、相对时间 X ago、分页、选择计数等）。document-start 注入、绘制前同步替换，无英文闪烁。
 // @author       eysp (词库来源) / portainer-zh (引擎)
-// @match        http://*:9000/*
-// @match        https://*:9000/*
-// @match        http://*:9443/*
-// @match        https://*:9443/*
 // @run-at       document-start
 // @grant        none
 // @noframes
