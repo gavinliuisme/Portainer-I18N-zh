@@ -4,6 +4,8 @@ Portainer CE/BE 界面中文汉化：`document-start` 注入 + MutationObserver 
 
 > **词库来源致谢**：内置汉化词条提取自 [eysp/portainer-ce](https://github.com/eysp/portainer-ce)（提交 d106013464，553 个文件）及 Portainer 2.9.1 时代源码，全量对齐清洗；并融合社区补充词库（未翻译管理面板导出的 user-dict JSON：精确词条、通配规则与 XPath 表列忽略规则）。
 
+> **许可证**：脚本代码以 MIT 许可发布（见 `LICENSE`）；提取自 eysp/portainer-ce 的词条部分遵循 **Apache License 2.0**（全文副本见 `LICENSE.eysp-portainer-ce.txt`），脚本文件头部亦附来源与许可声明。详见下方[「许可证」](#许可证licensing)章节。
+
 ## 元信息
 
 | 项 | 值 |
@@ -12,8 +14,8 @@ Portainer CE/BE 界面中文汉化：`document-start` 注入 + MutationObserver 
 | 作者 | bygavin |
 | 主页 | <https://greasyfork.org/zh-CN/scripts/610268> |
 | 命名空间 | <https://github.com/gavinliuisme/Portainer-I18N-zh> |
-| 许可 | MIT |
-| 当前版本 | 3.7.1 |
+| 许可 | MIT（脚本代码）；词库部分 Apache License 2.0 |
+| 当前版本 | 3.7.2 |
 
 ## 安装
 
@@ -107,8 +109,16 @@ Portainer CE/BE 界面中文汉化：`document-start` 注入 + MutationObserver 
 | `__portainerZhShowFab__` | 悬浮按钮显隐偏好（'1' 显示 / '0' 隐藏，默认隐藏） |
 | `__portainerZhCollect__` | 收集开关偏好（'1' 收集 / '0' 暂停） |
 
+## 许可证（Licensing）
+
+- **脚本代码**（portainer-zh.user.js 中的脚本逻辑、UI、管理面板等本项目自行编写的部分）：MIT 许可，全文见 [LICENSE](LICENSE)；
+- **内置词库**中提取自 [eysp/portainer-ce](https://github.com/eysp/portainer-ce)（commit d106013464）的翻译词条部分：遵循 **Apache License 2.0**，已作提取与清洗修改（对应第 4(b) 条修改声明），许可证全文副本见 [LICENSE.eysp-portainer-ce.txt](LICENSE.eysp-portainer-ce.txt)；userscript 文件头部（`==/UserScript==` 之后）附有来源与许可声明注释，单独分发脚本文件时声明随文件走；
+- eysp/portainer-ce 原仓库无 NOTICE 文件，故无 NOTICE 内容需转附；
+- 最上游 portainer/portainer（Portainer 官方仓库，英文原文出处）为 Zlib 许可，英文文本取自其公开界面。
+
 ## 更新日志
 
+- **v3.7.2** 合规：脚本文件头新增"词库来源与许可声明"（提取自 eysp/portainer-ce 的词条部分遵循 Apache License 2.0，脚本代码 MIT）；仓库新增 LICENSE（MIT 全文）与 LICENSE.eysp-portainer-ce.txt（Apache 2.0 全文副本）。功能与界面无变化。
 - **v3.7.1** 重构：LOWER 大小写回退索引改为运行时由 `buildLower(DICT)` 派生，移除约 144KB 嵌入索引（构建期以同一算法校验等价性）；简化：脚本正文剥离全部注释，使用说明/更新日志迁至本 README，精简 @name/@description，更新 @author/@namespace/@homepageURL。功能与未翻译管理界面无变化。
 - **v3.7.0** 新增：融合社区补充词库（面板导出的 user-dict JSON 直接并入内置词库：+259 条精确词条、25 条通配规则；option 通配 / Select 焦点提示 / 角色名 "(Business Feature)" 等长尾变体合并为通配规则替代逐条字面量）；修正内置词库 3 处频次碰撞错译（Read-only user / Helpdesk / Environment administrator 原被对齐成权限描述文案）。修复：模态窗口打开时（body 被 加 overflow:hidden / pointer-events:none 或捕获阶段劫持 wheel）面板滚动条失灵——脚本 UI 强制 pointer-events:auto、列表接管滚轮并加 overscroll 隔离。新增：已忽略页签"清空 XPath"按钮（文本忽略不受影响，无规则时隐藏）；优化：未翻译"▾"更多操作改为鼠标悬浮展开、移出所在行自动收起（点击开/关保留）；悬浮按钮默认隐藏，经脚本菜单开启后记住选择。新增：收集开关——未翻译管理面板头部"收集 开/关"按钮 + 脚本菜单"收集未翻译项"，随时暂停/恢复收集（翻译与历史条目不受影响，偏好持久化）。新增：社区导出的 36 条 XPath 表列忽略规则内置进脚本（顶层 div 序号折叠 + 行序号通配，去重合并为 21 条内置规则），不再依赖本地存储——换浏览器/换机器/清空存储后依旧生效；与用户规则并存，"清空 XPath"只清用户规则，已忽略页签底部只读展示内置规则（"XPath 内置"标记）：说明文字不再逐条占行，鼠标悬浮标记时显示；XPath 规则条目（用户与内置）新增"定位"按钮——滚动到规则命中的首个元素并高亮 2 秒；面板头部新增"悬浮 开/关"按钮控制右下角悬浮按钮显隐（与脚本菜单同步、持久化）。
 - **v3.6.1** 优化：未翻译条目"▾"更多菜单按钮自适应宽度并靠右对齐（菜单改为 align-items:flex-end，文本右对齐）；新增"定位"按钮（忽略右侧）：在页面中滚动定位该文本所在元素并高亮闪烁 2 秒（每次点击重新查找，React 重绘后仍可用；脚本面板自身文本不参与定位）。

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Portainer 汉化
 // @namespace    https://github.com/gavinliuisme/Portainer-I18N-zh
-// @version      3.7.1
+// @version      3.7.2
 // @description  Portainer CE/BE 界面中文汉化：内置词库 + 正则动态匹配，未翻译文本可收集补译（自定义词条 / 通配符 / XPath 忽略，本地持久化），document-start 注入、绘制前同步替换，无英文闪烁。
 // @author       bygavin
 // @match        http://*:9000/*
@@ -13,9 +13,17 @@
 // @grant        GM_unregisterMenuCommand
 // @grant        unsafeWindow
 // @noframes
-// @license      MIT
+// @license      MIT；词库部分 Apache License 2.0（见下）
 // @homepageURL  https://greasyfork.org/zh-CN/scripts/610268
 // ==/UserScript==
+
+// ---------------------------------------------------------------------------
+// 词库来源与许可声明 (Attribution & Licensing)
+// 内置词库提取自 https://github.com/eysp/portainer-ce
+// （commit d106013464，Apache License 2.0），已作提取与清洗修改，
+// 该部分内容遵循 Apache License 2.0（全文副本见仓库 LICENSE.eysp-portainer-ce.txt）。
+// 本脚本其余代码以 MIT 许可发布（全文见仓库 LICENSE）。
+// ---------------------------------------------------------------------------
 
 
 (function () {
