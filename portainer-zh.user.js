@@ -641,25 +641,29 @@
 
   function highlightXpathOnPage(expr) {
     const ex = normXpathExpr(String(expr == null ? '' : expr));
-    let hits = -1, el = null;
+    let hits = -1;
+    const els = [];
     try {
       const r = document.evaluate(ex, document, null, 7, null);
       hits = r.snapshotLength;
       for (let j = 0; j < hits; j++) {
         const n = r.snapshotItem(j);
-        if (n && n.nodeType === 1 && !(n.closest && n.closest('.ptz-ui'))) { el = n; break; }
+        if (n && n.nodeType === 1 && !(n.closest && n.closest('.ptz-ui'))) els.push(n);
       }
     } catch (e) { hits = -1; }
-    if (!el) {
+    if (!els.length) {
       setHint(hits === 0 ? '该 XPath 当前未命中任何元素（路径与页面结构不一致，或元素尚未渲染）'
         : hits > 0 ? '未能定位：命中的节点不是元素或位于脚本面板内'
         : 'XPath 求值失败：表达式无效或页面环境异常');
       return false;
     }
-    if (!isElVisible(el)) { setHint('已命中元素但它当前不可见（隐藏区域），无法高亮'); return false; }
-    scrollToElCenter(el);
-    flashHighlightEl(el);
-    setHint('已定位 XPath 命中的首个元素（共命中 ' + hits + ' 个），高亮显示 2 秒');
+    const visible = [];
+    for (let i = 0; i < els.length; i++) if (isElVisible(els[i])) visible.push(els[i]);
+    if (!visible.length) { setHint('已命中 ' + els.length + ' 个元素，但当前都不可见（隐藏区域），无法高亮'); return false; }
+    scrollToElCenter(visible[0]);
+    for (let i = 0; i < visible.length; i++) flashHighlightEl(visible[i]);
+    const hidden = els.length - visible.length;
+    setHint('已定位 ' + visible.length + ' 个元素' + (hidden ? '，另有 ' + hidden + ' 个当前不可见' : '') + '，高亮显示 2 秒');
     return true;
   }
 
@@ -1030,7 +1034,7 @@
     const edit = h('div', 'ptz-edit');
     if (mode !== 0) {
       const btnLoc = h('button', 'ptz-btn', '定位');
-      btnLoc.title = '在页面中定位该规则命中的首个元素：滚动到可视区并高亮显示 2 秒（规则命中区域内的文本保持原文不翻译）';
+      btnLoc.title = '在页面中定位该规则命中的全部元素：滚到第一个并全部高亮 2 秒（规则命中区域内的文本保持原文不翻译）';
       btnLoc.addEventListener('click', function () { highlightXpathOnPage(en); });
       edit.appendChild(btnLoc);
     }
