@@ -1,6 +1,6 @@
 {
   "app": "portainer-zh",
-  "version": "3.7.8",
+  "version": "3.7.9",
   "userDict": {
     "exact": {
       "). When using a Git repository URL, build contexts can be specified as in the": "）使用 Git 仓库 URL 时，可按如下方式指定构建上下文：",

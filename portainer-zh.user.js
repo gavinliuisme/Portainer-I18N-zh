@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Portainer 汉化
 // @namespace    https://github.com/gavinliuisme/Portainer-I18N-zh
-// @version      3.7.8
+// @version      3.7.9
 // @description  Portainer CE/BE 界面中文汉化：内置词库 + 正则动态匹配，未翻译文本可收集补译（自定义词条 / 通配符 / XPath 忽略，本地持久化），document-start 注入、绘制前同步替换，无英文闪烁。
 // @author       bygavin
 // @match        http://*:9000/*
@@ -9,7 +9,7 @@
 // @match        http://*:9443/*
 // @match        https://*:9443/*
 // @run-at       document-start
-// @resource     portainerZhPack https://quantil.jsdelivr.net/gh/gavinliuisme/Portainer-I18N-zh@main/portainer-zh-dict.json
+// @resource     portainerZhPack https://quantil.jsdelivr.net/gh/gavinliuisme/Portainer-I18N-zh@main/portainer-zh-dict.json?v=3.7.9
 // @connect      quantil.jsdelivr.net
 // @connect      fastly.jsdelivr.net
 // @connect      gcore.jsdelivr.net
@@ -38,7 +38,7 @@
 (function () {
   'use strict';
 
-  const VERSION = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '3.7.8';
+  const VERSION = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '3.7.9';
 
   const DICT = {};
   let packReady = false;
@@ -1718,50 +1718,131 @@
     try { applyFabVisibility(); } catch (e) { }
   }
 
-  function savePack(pack) {
-    try { if (typeof GM_setValue === 'function') GM_setValue('portainerZhPack', pack); } catch (e) { }
+  function savePack(pack, ver) {
+    try {
+      if (typeof GM_setValue === 'function') {
+        pack.scriptVersion = VERSION;
+        pack.contentVersion = ver || '';
+        GM_setValue('portainerZhPack', pack);
+      }
+    } catch (e) { }
   }
 
+  const PACK_VER = '?v=' + encodeURIComponent(VERSION);
   const PACK_URLS = [
-    'https://quantil.jsdelivr.net/gh/gavinliuisme/Portainer-I18N-zh@main/portainer-zh-dict.json',
-    'https://fastly.jsdelivr.net/gh/gavinliuisme/Portainer-I18N-zh@main/portainer-zh-dict.json',
-    'https://gcore.jsdelivr.net/gh/gavinliuisme/Portainer-I18N-zh@main/portainer-zh-dict.json',
-    'https://ghfast.top/https://raw.githubusercontent.com/gavinliuisme/Portainer-I18N-zh/main/portainer-zh-dict.json'
+    'https://quantil.jsdelivr.net/gh/gavinliuisme/Portainer-I18N-zh@main/portainer-zh-dict.json' + PACK_VER,
+    'https://fastly.jsdelivr.net/gh/gavinliuisme/Portainer-I18N-zh@main/portainer-zh-dict.json' + PACK_VER,
+    'https://gcore.jsdelivr.net/gh/gavinliuisme/Portainer-I18N-zh@main/portainer-zh-dict.json' + PACK_VER,
+    'https://ghfast.top/https://raw.githubusercontent.com/gavinliuisme/Portainer-I18N-zh/main/portainer-zh-dict.json' + PACK_VER
   ];
 
-  function fetchPack(i) {
-    if (packReady || i >= PACK_URLS.length || typeof GM_xmlhttpRequest !== 'function') return;
-    GM_xmlhttpRequest({
-      method: 'GET',
-      url: PACK_URLS[i],
-      timeout: 15000,
-      onload: function (res) {
-        if (packReady) return;
-        let pack = null;
-        try { if (res.status === 200 && res.responseText) pack = parsePack(JSON.parse(res.responseText)); } catch (e) { pack = null; }
-        if (pack) { savePack(pack); applyPack(pack); translateAll(); }
-        else fetchPack(i + 1);
-      },
-      onerror: function () { fetchPack(i + 1); },
-      ontimeout: function () { fetchPack(i + 1); }
-    });
+  function cmpVer(a, b) {
+    const pa = String(a || '').match(/\d+/g) || [];
+    const pb = String(b || '').match(/\d+/g) || [];
+    const n = Math.max(pa.length, pb.length);
+    for (let i = 0; i < n; i++) {
+      const da = parseInt(pa[i] || '0', 10);
+      const db = parseInt(pb[i] || '0', 10);
+      if (da !== db) return da > db ? 1 : -1;
+    }
+    return 0;
+  }
+
+  function readResource() {
+    try {
+      if (typeof GM_getResourceText !== 'function') return null;
+      const raw = GM_getResourceText('portainerZhPack');
+      if (!raw) return null;
+      const data = JSON.parse(raw);
+      const pack = parsePack(data);
+      if (!pack) return null;
+      return { pack: pack, ver: data && typeof data.version === 'string' ? data.version : '', idx: -1 };
+    } catch (e) { return null; }
+  }
+
+  function fetchPack(seeds) {
+    if (packReady) return;
+    const canFetch = typeof GM_xmlhttpRequest === 'function' && PACK_URLS.length > 0;
+    let pending = canFetch ? PACK_URLS.length : 0;
+    let settled = false;
+    let best = null;
+    function take(pack, ver) {
+      if (settled || !pack) return;
+      settled = true;
+      savePack(pack, ver);
+      applyPack(pack);
+      translateAll();
+    }
+    function offer(pack, ver, idx) {
+      if (settled || !pack) return;
+      if (ver && cmpVer(ver, VERSION) === 0) { take(pack, ver); return; }
+      if (!best || cmpVer(ver, best.ver) > 0 || (cmpVer(ver, best.ver) === 0 && idx < best.idx)) {
+        best = { pack: pack, ver: ver || '', idx: idx };
+      }
+    }
+    function done() {
+      pending--;
+      if (settled || pending > 0) return;
+      if (best) take(best.pack, best.ver);
+    }
+    if (seeds) {
+      for (let s = 0; s < seeds.length; s++) {
+        if (seeds[s]) offer(seeds[s].pack, seeds[s].ver, seeds[s].idx);
+      }
+    }
+    if (settled || !canFetch) { if (!settled) done(); return; }
+    for (let i = 0; i < PACK_URLS.length; i++) {
+      (function (idx) {
+        GM_xmlhttpRequest({
+          method: 'GET',
+          url: PACK_URLS[idx],
+          timeout: 15000,
+          onload: function (res) {
+            if (settled || packReady) { done(); return; }
+            let pack = null;
+            let ver = '';
+            try {
+              if (res.status === 200 && res.responseText) {
+                const data = JSON.parse(res.responseText);
+                if (data && typeof data.version === 'string') ver = data.version;
+                pack = parsePack(data);
+              }
+            } catch (e) { pack = null; }
+            offer(pack, ver, idx);
+            done();
+          },
+          onerror: function () { done(); },
+          ontimeout: function () { done(); }
+        });
+      })(i);
+    }
   }
 
   function loadPack() {
-    let pack = null;
-    try {
-      if (typeof GM_getResourceText === 'function') {
-        const raw = GM_getResourceText('portainerZhPack');
-        if (raw) pack = parsePack(JSON.parse(raw));
-      }
-    } catch (e) { pack = null; }
-    if (!pack) {
-      try {
-        if (typeof GM_getValue === 'function') pack = parsePack(GM_getValue('portainerZhPack', null));
-      } catch (e) { pack = null; }
+    const resource = readResource();
+    if (resource && resource.ver && cmpVer(resource.ver, VERSION) === 0) {
+      applyPack(resource.pack);
+      return;
     }
-    if (pack) applyPack(pack);
-    else fetchPack(0);
+    let saved = null;
+    let savedVer = '';
+    try {
+      if (typeof GM_getValue === 'function') {
+        const stored = GM_getValue('portainerZhPack', null);
+        if (stored && stored.scriptVersion === VERSION) {
+          saved = parsePack(stored);
+          savedVer = typeof stored.contentVersion === 'string' ? stored.contentVersion : '';
+        }
+      }
+    } catch (e) { saved = null; }
+    if (saved && savedVer && cmpVer(savedVer, VERSION) === 0) {
+      applyPack(saved);
+      return;
+    }
+    const seeds = [];
+    if (resource) seeds.push(resource);
+    if (saved) seeds.push({ pack: saved, ver: savedVer, idx: 1000 });
+    fetchPack(seeds);
   }
 
   loadPack();

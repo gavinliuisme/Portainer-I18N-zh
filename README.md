@@ -15,7 +15,7 @@ Portainer CE/BE 界面中文汉化：`document-start` 注入 + MutationObserver 
 | 主页 | <https://greasyfork.org/zh-CN/scripts/610268> |
 | 命名空间 | <https://github.com/gavinliuisme/Portainer-I18N-zh> |
 | 许可 | MIT（脚本代码）；词库部分 Apache License 2.0 |
-| 当前版本 | 3.7.8 |
+| 当前版本 | 3.7.9 |
 
 ## 安装
 
@@ -119,6 +119,7 @@ Portainer CE/BE 界面中文汉化：`document-start` 注入 + MutationObserver 
 
 ## 更新日志
 
+- **v3.7.9** 词库下载地址带上 `?v=` 脚本版本。`@resource` 和多个下载地址按内容版本一起判断：与脚本一致的优先，都不一致时用版本号最高的。脚本版本变了不再沿用上一版本地词库。
 - **v3.7.8** 面板导入导出的 `userDict` 拆成 `exact` 与 `fuzzy`。模糊匹配改为 `{{1}}`、`{{2}}` 编号回填，同一编号可重复、译文可换序；旧的 `*` 仍按从左到右回填。
 - **v3.7.7** `userDict` 拆成 `exact`（精确匹配）和 `fuzzy`（`*` 模糊匹配）。仍可用面板导入该 JSON。
 - **v3.7.6** `portainer-zh-dict.json` 改为与面板导入相同的结构：`userDict`（含 `*` 通配键）和 `xpaths`。内网可下载该文件后在未翻译管理里导入。
