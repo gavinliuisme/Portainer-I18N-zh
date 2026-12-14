@@ -15,26 +15,27 @@ Portainer CE/BE 界面中文汉化：`document-start` 注入 + MutationObserver 
 | 主页 | <https://greasyfork.org/zh-CN/scripts/610268> |
 | 命名空间 | <https://github.com/gavinliuisme/Portainer-I18N-zh> |
 | 许可 | MIT（脚本代码）；词库部分 Apache License 2.0 |
-| 当前版本 | 3.7.2 |
+| 当前版本 | 3.7.4 |
 
 ## 安装
 
 1. 浏览器安装 [Tampermonkey](https://www.tampermonkey.net/) 扩展；
 2. 新建脚本，用 `portainer-zh.user.js` 全部内容整体覆盖默认模板并保存（或在 Greasyfork 主页一键安装）；
-3. 打开 Portainer（如 `https://IP:9443`），`Ctrl+F5` 强刷一次；
-4. 反向代理 / 自定义域名：在元数据块内加一行，例如 `// @match https://portainer.example.com/*`；
-5. 若在 Tampermonkey 脚本设置里改过"注入时机/运行时机"，请改回"默认（遵循 @run-at）"，否则可能退回 document-end 行为（出现英文闪烁）。
+3. 内置词库在 `portainer-zh-dict.json`（`dict` 精确词条、`wildcards` 通配规则、`xpathBuiltin` 内置 XPath）。脚本用 `@resource` 从 `https://github.com/gavinliuisme/Portainer-I18N-zh` 的 `main` 分支加载它。该文件推送到 `main` 之后，油猴会在安装或更新脚本时下载。若资源还没有，打开未翻译管理，点「导入」选这份 JSON，导入一次后记在脚本存储里；
+4. 打开 Portainer（如 `https://IP:9443`），`Ctrl+F5` 强刷一次；
+5. 反向代理 / 自定义域名：在元数据块内加一行，例如 `// @match https://portainer.example.com/*`；
+6. 若在 Tampermonkey 脚本设置里改过"注入时机/运行时机"，请改回"默认（遵循 @run-at）"，否则可能退回 document-end 行为（出现英文闪烁）。
 
 ## 功能特性
 
 - **无闪烁翻译**：document-start 注入，MutationObserver 微任务内同步替换，绘制前完成；
-- **内置词库**：3100+ 条整句精确匹配词条（区分大小写、空白折叠），源自 eysp/portainer-ce；
+- **内置词库**：3100+ 条整句精确匹配词条（区分大小写、空白折叠），源自 eysp/portainer-ce，放在 `portainer-zh-dict.json`；
 - **正则动态规则**：容器状态（Up/Exited）、相对时间、时长、分页、选择计数、react-select 焦点提示、角色名后缀等；
 - **大小写回退**：LOWER 索引由 `buildLower(DICT)` 运行时派生（歧义键自动剔除），无需手工维护；
 - **未翻译收集与管理面板**：四页签（未翻译 / 自定义 / 内置 / 已忽略），补译即存即用；
 - **自定义词库**：优先级最高，可覆盖内置词条；支持 `*` / `?` 通配符，译文按顺序回填捕获内容；
 - **N→\* 按钮**：数字/日期一键转通配符（英文与译文同步转换）；
-- **XPath 定位忽略**：粘贴元素路径忽略整块区域（容器名、镜像名等动态文本），支持 `tr[*]` 位置通配；内置 21 条社区导出的表列规则随脚本分发，不依赖本地存储；
+- **XPath 定位忽略**：粘贴元素路径忽略整块区域（容器名、镜像名等动态文本），支持 `tr[*]` 位置通配；内置 21 条规则按组件名锚定列（`//组件//table/tbody/tr/td[列]`），不依赖页面外层 div 序号，写在 `portainer-zh-dict.json` 的 `xpathBuiltin` 里，不依赖本地存储；
 - **定位高亮**：未翻译条目与 XPath 规则均可"定位"——滚动到目标元素并高亮 2 秒；
 - **不可见元素自动忽略**：hidden / display:none / visibility:hidden 内文本不收集；
 - **收集开关**：面板头部按钮 + 油猴脚本菜单双入口，随时暂停/恢复收集；
@@ -63,9 +64,9 @@ Portainer CE/BE 界面中文汉化：`document-start` 注入 + MutationObserver 
 
 ### 词库扩充（维护者）
 
-- 精确词：往 `DICT` 里加 `"英文": "中文"`（整句匹配、区分大小写）；
+- 精确词：往 `portainer-zh-dict.json` 的 `dict` 里加 `"英文": "中文"`（整句匹配、区分大小写）；通配规则放 `wildcards`（`["英文模式", "中文"]`），内置 XPath 放 `xpathBuiltin`。改完推到 `main` 并更新脚本版本，油猴才会重新下载这份 JSON；
 - 大小写不敏感回退无需手工维护：`LOWER` 由 `buildLower(DICT)` 运行时自动派生（仅收录小写形态与原文不同的键，大小写碰撞且译文不同的歧义键自动剔除）；
-- 动态文本（带数字/变量）：往 `REGEX_RULES` 里加 `[正则, 函数]`，或在面板"自定义"页签添加通配符词条（`*` / `?`，优先级高于内置正则）。
+- 动态文本（带数字/变量）：往 `REGEX_RULES` 里加 `[正则, 函数]`，或在面板"自定义"页签添加通配符词条（`*` / `?`）。匹配顺序：用户精确词条、用户通配符，然后才是内置精确词条、大小写回退和内置正则。
 
 ### 控制台调试 API（`window.__portainerZh`）
 
@@ -118,6 +119,8 @@ Portainer CE/BE 界面中文汉化：`document-start` 注入 + MutationObserver 
 
 ## 更新日志
 
+- **v3.7.4** 拆分：内置词库、通配规则和内置 XPath 抽到 `portainer-zh-dict.json`，脚本通过 `@resource` 从 GitHub 仓库 `main` 加载，减小脚本体积。资源不可用时，可在未翻译管理里导入该 JSON，导入结果记在脚本存储中。
+- **v3.7.3** 修复：调试 API 与导出 JSON 的版本号改为读取脚本 `@version`。调整：自定义通配符优先于内置精确词条和大小写回退，可覆盖错误的内置译文。调整：内置 XPath 改为从组件名锚定列，外层 div 序号变化不再让整组失效；没有独立组件名的 rd-widget 表格仍忽略第 1 列链接和第 3 列，且不再套用到已有专用规则的页面。添加 XPath 后若当前命中 0 个元素，输入框下方保留提示。
 - **v3.7.2** 合规：脚本文件头新增"词库来源与许可声明"（提取自 eysp/portainer-ce 的词条部分遵循 Apache License 2.0，脚本代码 MIT）；仓库新增 LICENSE（MIT 全文）与 LICENSE.eysp-portainer-ce.txt（Apache 2.0 全文副本）。功能与界面无变化。
 - **v3.7.1** 重构：LOWER 大小写回退索引改为运行时由 `buildLower(DICT)` 派生，移除约 144KB 嵌入索引（构建期以同一算法校验等价性）；简化：脚本正文剥离全部注释，使用说明/更新日志迁至本 README，精简 @name/@description，更新 @author/@namespace/@homepageURL。功能与未翻译管理界面无变化。
 - **v3.7.0** 新增：融合社区补充词库（面板导出的 user-dict JSON 直接并入内置词库：+259 条精确词条、25 条通配规则；option 通配 / Select 焦点提示 / 角色名 "(Business Feature)" 等长尾变体合并为通配规则替代逐条字面量）；修正内置词库 3 处频次碰撞错译（Read-only user / Helpdesk / Environment administrator 原被对齐成权限描述文案）。修复：模态窗口打开时（body 被 加 overflow:hidden / pointer-events:none 或捕获阶段劫持 wheel）面板滚动条失灵——脚本 UI 强制 pointer-events:auto、列表接管滚轮并加 overscroll 隔离。新增：已忽略页签"清空 XPath"按钮（文本忽略不受影响，无规则时隐藏）；优化：未翻译"▾"更多操作改为鼠标悬浮展开、移出所在行自动收起（点击开/关保留）；悬浮按钮默认隐藏，经脚本菜单开启后记住选择。新增：收集开关——未翻译管理面板头部"收集 开/关"按钮 + 脚本菜单"收集未翻译项"，随时暂停/恢复收集（翻译与历史条目不受影响，偏好持久化）。新增：社区导出的 36 条 XPath 表列忽略规则内置进脚本（顶层 div 序号折叠 + 行序号通配，去重合并为 21 条内置规则），不再依赖本地存储——换浏览器/换机器/清空存储后依旧生效；与用户规则并存，"清空 XPath"只清用户规则，已忽略页签底部只读展示内置规则（"XPath 内置"标记）：说明文字不再逐条占行，鼠标悬浮标记时显示；XPath 规则条目（用户与内置）新增"定位"按钮——滚动到规则命中的首个元素并高亮 2 秒；面板头部新增"悬浮 开/关"按钮控制右下角悬浮按钮显隐（与脚本菜单同步、持久化）。
