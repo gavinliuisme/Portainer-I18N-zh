@@ -15,13 +15,13 @@ Portainer CE/BE 界面中文汉化：`document-start` 注入 + MutationObserver 
 | 主页 | <https://greasyfork.org/zh-CN/scripts/610268> |
 | 命名空间 | <https://github.com/gavinliuisme/Portainer-I18N-zh> |
 | 许可 | MIT（脚本代码）；词库部分 Apache License 2.0 |
-| 当前版本 | 3.7.5 |
+| 当前版本 | 3.7.6 |
 
 ## 安装
 
 1. 浏览器安装 [Tampermonkey](https://www.tampermonkey.net/) 扩展；
 2. 新建脚本，用 `portainer-zh.user.js` 全部内容整体覆盖默认模板并保存（或在 Greasyfork 主页一键安装）；
-3. 内置词库在 `portainer-zh-dict.json`（`dict` 精确词条、`wildcards` 通配规则、`xpathBuiltin` 内置 XPath）。脚本优先从 `quantil.jsdelivr.net` 加载（国内可访问；`cdn.jsdelivr.net` 和 `raw.githubusercontent.com` 在国内会被重置）。装不上时再试 fastly、gcore 和 ghfast.top，成功后记在脚本存储里。也可以在未翻译管理里点「导入」选本地 JSON；
+3. 内置词库在 `portainer-zh-dict.json`，结构和面板「导入」相同：`userDict`（英文到中文，带 `*` 的键是通配规则）、`xpaths`（内置 XPath 数组）。脚本优先从 `quantil.jsdelivr.net` 加载。内网打不开时，先把该 JSON 下载到本机，打开未翻译管理，点「导入」选这个文件，导入一次后记在脚本存储里；
 4. 打开 Portainer（如 `https://IP:9443`），`Ctrl+F5` 强刷一次；
 5. 反向代理 / 自定义域名：在元数据块内加一行，例如 `// @match https://portainer.example.com/*`；
 6. 若在 Tampermonkey 脚本设置里改过"注入时机/运行时机"，请改回"默认（遵循 @run-at）"，否则可能退回 document-end 行为（出现英文闪烁）。
@@ -35,7 +35,7 @@ Portainer CE/BE 界面中文汉化：`document-start` 注入 + MutationObserver 
 - **未翻译收集与管理面板**：四页签（未翻译 / 自定义 / 内置 / 已忽略），补译即存即用；
 - **自定义词库**：优先级最高，可覆盖内置词条；支持 `*` / `?` 通配符，译文按顺序回填捕获内容；
 - **N→\* 按钮**：数字/日期一键转通配符（英文与译文同步转换）；
-- **XPath 定位忽略**：粘贴元素路径忽略整块区域（容器名、镜像名等动态文本），支持 `tr[*]` 位置通配；内置 21 条规则按组件名锚定列（`//组件//table/tbody/tr/td[列]`），不依赖页面外层 div 序号，写在 `portainer-zh-dict.json` 的 `xpathBuiltin` 里，不依赖本地存储；
+- **XPath 定位忽略**：粘贴元素路径忽略整块区域（容器名、镜像名等动态文本），支持 `tr[*]` 位置通配；内置 21 条规则按组件名锚定列（`//组件//table/tbody/tr/td[列]`），不依赖页面外层 div 序号，写在 `portainer-zh-dict.json` 的 `xpaths` 里，不依赖本地存储；
 - **定位高亮**：未翻译条目与 XPath 规则均可"定位"——滚动到目标元素并高亮 2 秒；
 - **不可见元素自动忽略**：hidden / display:none / visibility:hidden 内文本不收集；
 - **收集开关**：面板头部按钮 + 油猴脚本菜单双入口，随时暂停/恢复收集；
@@ -64,7 +64,7 @@ Portainer CE/BE 界面中文汉化：`document-start` 注入 + MutationObserver 
 
 ### 词库扩充（维护者）
 
-- 精确词：往 `portainer-zh-dict.json` 的 `dict` 里加 `"英文": "中文"`（整句匹配、区分大小写）；通配规则放 `wildcards`（`["英文模式", "中文"]`），内置 XPath 放 `xpathBuiltin`。改完推到 `main` 并更新脚本版本，油猴才会重新下载这份 JSON；
+- 精确词：往 `portainer-zh-dict.json` 的 `userDict` 里加 `"英文": "中文"`（整句匹配、区分大小写）；带 `*` 的键是通配规则；内置 XPath 放在 `xpaths` 数组。改完推到 `main` 并更新脚本版本，油猴才会重新下载这份 JSON；
 - 大小写不敏感回退无需手工维护：`LOWER` 由 `buildLower(DICT)` 运行时自动派生（仅收录小写形态与原文不同的键，大小写碰撞且译文不同的歧义键自动剔除）；
 - 动态文本（带数字/变量）：往 `REGEX_RULES` 里加 `[正则, 函数]`，或在面板"自定义"页签添加通配符词条（`*` / `?`）。匹配顺序：用户精确词条、用户通配符，然后才是内置精确词条、大小写回退和内置正则。
 
@@ -119,6 +119,7 @@ Portainer CE/BE 界面中文汉化：`document-start` 注入 + MutationObserver 
 
 ## 更新日志
 
+- **v3.7.6** `portainer-zh-dict.json` 改为与面板导入相同的结构：`userDict`（含 `*` 通配键）和 `xpaths`。内网可下载该文件后在未翻译管理里导入。
 - **v3.7.5** 词库地址从 `cdn.jsdelivr.net` 改为 `quantil.jsdelivr.net`（国内直连可用）。资源下载失败时依次尝试 fastly、gcore、ghfast.top，成功后写入脚本存储。
 - **v3.7.4** 拆分：内置词库、通配规则和内置 XPath 抽到 `portainer-zh-dict.json`，脚本通过 `@resource` 从 GitHub 仓库 `main` 加载，减小脚本体积。资源不可用时，可在未翻译管理里导入该 JSON，导入结果记在脚本存储中。
 - **v3.7.3** 修复：调试 API 与导出 JSON 的版本号改为读取脚本 `@version`。调整：自定义通配符优先于内置精确词条和大小写回退，可覆盖错误的内置译文。调整：内置 XPath 改为从组件名锚定列，外层 div 序号变化不再让整组失效；没有独立组件名的 rd-widget 表格仍忽略第 1 列链接和第 3 列，且不再套用到已有专用规则的页面。添加 XPath 后若当前命中 0 个元素，输入框下方保留提示。

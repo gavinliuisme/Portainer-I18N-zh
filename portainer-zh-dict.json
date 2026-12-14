@@ -1,5 +1,7 @@
 {
-  "dict": {
+  "app": "portainer-zh",
+  "version": "3.7.6",
+  "userDict": {
     "). When using a Git repository URL, build contexts can be specified as in the": "）使用 Git 仓库 URL 时，可按如下方式指定构建上下文：",
     ", the stack.env file is auto created from what you set below.": "，stack.env 文件会根据你下方的设置自动生成。",
     ", the stack.env file must already reside in the Git repo.": "，stack.env 文件必须已存在于 Git 仓库中。",
@@ -3101,111 +3103,34 @@
     "Your authorized pull count quota as a free user is now exceeded.": "您作为免费用户的授权拉取次数配额已耗尽。",
     "Your authorized pull count quota as an anonymous user is now": "您作为匿名用户的拉取次数配额已超出。您将无法从 DockerHub 仓库拉取任何镜像。",
     "Your authorized pull count quota as an anonymous user is now exceeded.": "您作为匿名用户的授权拉取次数配额已耗尽。",
-    "Your new password must be at least 8 characters long": "新密码的长度必须至少为8个字符"
+    "Your new password must be at least 8 characters long": "新密码的长度必须至少为8个字符",
+    "* results available.": "找到 * 条结果。",
+    "about * hours": "约 * 小时",
+    "exited - code *": "已退出 - 退出码 *",
+    "* min ago": "* 分钟前",
+    "option *, selected.": "已选中选项 *。",
+    "* result available.": "找到 * 条结果。",
+    "Showed running processes for container *": "已显示容器 * 的运行进程",
+    "Exec instance started*": "执行实例已启动*",
+    "Exec instance created*": "执行实例已创建*",
+    "e.g. *": "例如 *",
+    "* item": "* 项",
+    "* items": "* 项",
+    "* characters": "* 个字符",
+    "Failed creating LDAP connection: LDAP Result Code 200 \"Network Error\": dial tcp: lookup *: no such host": "创建 LDAP 连接失败：LDAP 结果码 200 \"网络错误\"：dial tcp: lookup *：找不到对应主机",
+    "Failed creating LDAP connection: LDAP Result Code 200 \"Network Error\": dial tcp: address *: invalid port": "创建 LDAP 连接失败：LDAP 结果代码 200 \"网络错误\"：dial tcp: address *: 无效端口",
+    "Are you sure you want to remove the selected tag(s)?": "您确定要移除选中的标签吗？",
+    "Container * created": "已创建容器 *",
+    "Container * killed": "容器 * 已被终止",
+    "Container disconnected from * network": "容器已断开与 * 网络的连接",
+    "Image * pulled": "已拉取镜像 *",
+    "Container * stopped": "容器 * 已停止",
+    "Container * deleted": "已删除容器 *",
+    "Container connected to * network": "容器已连接至 * 网络",
+    "Container * renamed": "容器 * 已重命名",
+    "Container * started": "容器 * 已启动"
   },
-  "wildcards": [
-    [
-      "* results available.",
-      "找到 * 条结果。"
-    ],
-    [
-      "about * hours",
-      "约 * 小时"
-    ],
-    [
-      "exited - code *",
-      "已退出 - 退出码 *"
-    ],
-    [
-      "* min ago",
-      "* 分钟前"
-    ],
-    [
-      "option *, selected.",
-      "已选中选项 *。"
-    ],
-    [
-      "* result available.",
-      "找到 * 条结果。"
-    ],
-    [
-      "Showed running processes for container *",
-      "已显示容器 * 的运行进程"
-    ],
-    [
-      "Exec instance started*",
-      "执行实例已启动*"
-    ],
-    [
-      "Exec instance created*",
-      "执行实例已创建*"
-    ],
-    [
-      "e.g. *",
-      "例如 *"
-    ],
-    [
-      "* item",
-      "* 项"
-    ],
-    [
-      "* items",
-      "* 项"
-    ],
-    [
-      "* characters",
-      "* 个字符"
-    ],
-    [
-      "Failed creating LDAP connection: LDAP Result Code 200 \"Network Error\": dial tcp: lookup *: no such host",
-      "创建 LDAP 连接失败：LDAP 结果码 200 \"网络错误\"：dial tcp: lookup *：找不到对应主机"
-    ],
-    [
-      "Failed creating LDAP connection: LDAP Result Code 200 \"Network Error\": dial tcp: address *: invalid port",
-      "创建 LDAP 连接失败：LDAP 结果代码 200 \"网络错误\"：dial tcp: address *: 无效端口"
-    ],
-    [
-      "Are you sure you want to remove the selected tag(s)?",
-      "您确定要移除选中的标签吗？"
-    ],
-    [
-      "Container * created",
-      "已创建容器 *"
-    ],
-    [
-      "Container * killed",
-      "容器 * 已被终止"
-    ],
-    [
-      "Container disconnected from * network",
-      "容器已断开与 * 网络的连接"
-    ],
-    [
-      "Image * pulled",
-      "已拉取镜像 *"
-    ],
-    [
-      "Container * stopped",
-      "容器 * 已停止"
-    ],
-    [
-      "Container * deleted",
-      "已删除容器 *"
-    ],
-    [
-      "Container connected to * network",
-      "容器已连接至 * 网络"
-    ],
-    [
-      "Container * renamed",
-      "容器 * 已重命名"
-    ],
-    [
-      "Container * started",
-      "容器 * 已启动"
-    ]
-  ],
-  "xpathBuiltin": [
+  "xpaths": [
     "//docker-stacks-datatable//table/tbody/tr/td[2]/a",
     "//docker-stacks-datatable//table/tbody/tr/td[5]",
     "//docker-stacks-datatable//table/tbody/tr/td[6]",
