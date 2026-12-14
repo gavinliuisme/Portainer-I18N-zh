@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Portainer 汉化
 // @namespace    https://github.com/gavinliuisme/Portainer-I18N-zh
-// @version      3.7.9
+// @version      3.7.10
 // @description  Portainer CE/BE 界面中文汉化：内置词库 + 正则动态匹配，未翻译文本可收集补译（自定义词条 / 通配符 / XPath 忽略，本地持久化），document-start 注入、绘制前同步替换，无英文闪烁。
 // @author       bygavin
 // @match        http://*:9000/*
@@ -9,7 +9,8 @@
 // @match        http://*:9443/*
 // @match        https://*:9443/*
 // @run-at       document-start
-// @resource     portainerZhPack https://quantil.jsdelivr.net/gh/gavinliuisme/Portainer-I18N-zh@main/portainer-zh-dict.json?v=3.7.9
+// @resource     portainerZhPack https://quantil.jsdelivr.net/gh/gavinliuisme/Portainer-I18N-zh@main/portainer-zh-dict.json?v=3.7.10
+// @connect      api.github.com
 // @connect      quantil.jsdelivr.net
 // @connect      fastly.jsdelivr.net
 // @connect      gcore.jsdelivr.net
@@ -38,7 +39,7 @@
 (function () {
   'use strict';
 
-  const VERSION = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '3.7.9';
+  const VERSION = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '3.7.10';
 
   const DICT = {};
   let packReady = false;
@@ -1684,9 +1685,9 @@
   }
 
   function parsePack(data) {
-    if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
+    if (!data || typeof data !== 'object' || Array.isArray(data) || data.builtin !== true) return null;
     if (data.dict && typeof data.dict === 'object' && !Array.isArray(data.dict) && Array.isArray(data.xpathBuiltin) && Array.isArray(data.wildcards)) return data;
-    if (!data.userDict || typeof data.userDict !== 'object' || Array.isArray(data.userDict) || !Array.isArray(data.xpaths)) return null;
+    if (!data.userDict || typeof data.userDict !== 'object' || Array.isArray(data.userDict)) return null;
     const dict = {};
     const wildcards = [];
     const ud = data.userDict;
@@ -1695,7 +1696,7 @@
       readDictMap(ud.fuzzy, dict, wildcards, true);
     } else readDictMap(ud, dict, wildcards, false);
     if (!Object.keys(dict).length) return null;
-    return { dict: dict, wildcards: wildcards, xpathBuiltin: data.xpaths };
+    return { builtin: true, dict: dict, wildcards: wildcards, xpathBuiltin: Array.isArray(data.xpaths) ? data.xpaths : [] };
   }
 
   function applyPack(pack) {
@@ -1718,23 +1719,49 @@
     try { applyFabVisibility(); } catch (e) { }
   }
 
-  function savePack(pack, ver) {
+  let appliedVer = '';
+
+  function savePack(pack, ver, sha) {
     try {
       if (typeof GM_setValue === 'function') {
+        pack.builtin = true;
         pack.scriptVersion = VERSION;
         pack.contentVersion = ver || '';
+        pack.contentSha = sha || '';
         GM_setValue('portainerZhPack', pack);
       }
     } catch (e) { }
   }
 
+  function showPack(pack, ver) {
+    applyPack(pack);
+    appliedVer = ver || '';
+  }
+
+  function usePack(pack, ver, sha, force) {
+    if (!pack) return;
+    if (!force && appliedVer && cmpVer(ver || '', appliedVer) <= 0) return;
+    savePack(pack, ver, sha);
+    applyPack(pack);
+    appliedVer = ver || '';
+    translateAll();
+  }
+
+  const PACK_REPO = 'gavinliuisme/Portainer-I18N-zh';
+  const PACK_FILE = 'portainer-zh-dict.json';
   const PACK_VER = '?v=' + encodeURIComponent(VERSION);
-  const PACK_URLS = [
-    'https://quantil.jsdelivr.net/gh/gavinliuisme/Portainer-I18N-zh@main/portainer-zh-dict.json' + PACK_VER,
-    'https://fastly.jsdelivr.net/gh/gavinliuisme/Portainer-I18N-zh@main/portainer-zh-dict.json' + PACK_VER,
-    'https://gcore.jsdelivr.net/gh/gavinliuisme/Portainer-I18N-zh@main/portainer-zh-dict.json' + PACK_VER,
-    'https://ghfast.top/https://raw.githubusercontent.com/gavinliuisme/Portainer-I18N-zh/main/portainer-zh-dict.json' + PACK_VER
-  ];
+  const COMMIT_URL = 'https://api.github.com/repos/' + PACK_REPO + '/commits?path=' + encodeURIComponent(PACK_FILE) + '&sha=main&per_page=1';
+
+  function packUrlsFor(ref) {
+    return [
+      'https://quantil.jsdelivr.net/gh/' + PACK_REPO + '@' + ref + '/' + PACK_FILE,
+      'https://fastly.jsdelivr.net/gh/' + PACK_REPO + '@' + ref + '/' + PACK_FILE,
+      'https://gcore.jsdelivr.net/gh/' + PACK_REPO + '@' + ref + '/' + PACK_FILE,
+      'https://ghfast.top/https://raw.githubusercontent.com/' + PACK_REPO + '/' + ref + '/' + PACK_FILE
+    ];
+  }
+
+  const PACK_URLS = packUrlsFor('main').map(function (url) { return url + PACK_VER; });
 
   function cmpVer(a, b) {
     const pa = String(a || '').match(/\d+/g) || [];
@@ -1760,89 +1787,106 @@
     } catch (e) { return null; }
   }
 
-  function fetchPack(seeds) {
-    if (packReady) return;
-    const canFetch = typeof GM_xmlhttpRequest === 'function' && PACK_URLS.length > 0;
-    let pending = canFetch ? PACK_URLS.length : 0;
-    let settled = false;
-    let best = null;
-    function take(pack, ver) {
-      if (settled || !pack) return;
-      settled = true;
-      savePack(pack, ver);
-      applyPack(pack);
-      translateAll();
-    }
-    function offer(pack, ver, idx) {
-      if (settled || !pack) return;
-      if (ver && cmpVer(ver, VERSION) === 0) { take(pack, ver); return; }
-      if (!best || cmpVer(ver, best.ver) > 0 || (cmpVer(ver, best.ver) === 0 && idx < best.idx)) {
-        best = { pack: pack, ver: ver || '', idx: idx };
-      }
-    }
-    function done() {
-      pending--;
-      if (settled || pending > 0) return;
-      if (best) take(best.pack, best.ver);
-    }
-    if (seeds) {
-      for (let s = 0; s < seeds.length; s++) {
-        if (seeds[s]) offer(seeds[s].pack, seeds[s].ver, seeds[s].idx);
-      }
-    }
-    if (settled || !canFetch) { if (!settled) done(); return; }
-    for (let i = 0; i < PACK_URLS.length; i++) {
+  function fetchUrls(urls, onOne, onDone) {
+    if (typeof GM_xmlhttpRequest !== 'function' || !urls.length) { onDone(); return; }
+    let pending = urls.length;
+    function finish() { if (--pending === 0) onDone(); }
+    for (let i = 0; i < urls.length; i++) {
       (function (idx) {
         GM_xmlhttpRequest({
           method: 'GET',
-          url: PACK_URLS[idx],
+          url: urls[idx],
           timeout: 15000,
           onload: function (res) {
-            if (settled || packReady) { done(); return; }
-            let pack = null;
-            let ver = '';
+            let data = null;
             try {
-              if (res.status === 200 && res.responseText) {
-                const data = JSON.parse(res.responseText);
-                if (data && typeof data.version === 'string') ver = data.version;
-                pack = parsePack(data);
-              }
-            } catch (e) { pack = null; }
-            offer(pack, ver, idx);
-            done();
+              if (res.status === 200 && res.responseText) data = JSON.parse(res.responseText);
+            } catch (e) { data = null; }
+            onOne(data, idx);
+            finish();
           },
-          onerror: function () { done(); },
-          ontimeout: function () { done(); }
+          onerror: finish,
+          ontimeout: finish
         });
       })(i);
     }
   }
 
+  function fetchCommitSha(done) {
+    if (typeof GM_xmlhttpRequest !== 'function') { done(''); return; }
+    GM_xmlhttpRequest({
+      method: 'GET',
+      url: COMMIT_URL,
+      headers: { 'Accept': 'application/vnd.github+json' },
+      timeout: 15000,
+      onload: function (res) {
+        let sha = '';
+        try {
+          if (res.status === 200 && res.responseText) {
+            const data = JSON.parse(res.responseText);
+            if (data && data[0] && typeof data[0].sha === 'string' && /^[0-9a-f]{40}$/i.test(data[0].sha)) sha = data[0].sha;
+          }
+        } catch (e) { sha = ''; }
+        done(sha);
+      },
+      onerror: function () { done(''); },
+      ontimeout: function () { done(''); }
+    });
+  }
+
+  function fetchBySha(sha, done) {
+    let settled = false;
+    fetchUrls(packUrlsFor(sha), function (data) {
+      if (settled || !data) return;
+      const pack = parsePack(data);
+      if (!pack) return;
+      settled = true;
+      usePack(pack, typeof data.version === 'string' ? data.version : '', sha, true);
+    }, function () { done(settled); });
+  }
+
+  function fallbackHighest() {
+    let best = null;
+    fetchUrls(PACK_URLS, function (data, idx) {
+      if (!data) return;
+      const pack = parsePack(data);
+      if (!pack) return;
+      const ver = typeof data.version === 'string' ? data.version : '';
+      if (!best || cmpVer(ver, best.ver) > 0 || (cmpVer(ver, best.ver) === 0 && idx < best.idx)) {
+        best = { pack: pack, ver: ver, idx: idx };
+      }
+    }, function () {
+      if (best) usePack(best.pack, best.ver, '', false);
+    });
+  }
+
+  function readStored() {
+    try {
+      if (typeof GM_getValue !== 'function') return null;
+      const stored = GM_getValue('portainerZhPack', null);
+      if (!stored) return null;
+      const pack = parsePack(stored);
+      if (!pack) return null;
+      return {
+        pack: pack,
+        ver: typeof stored.contentVersion === 'string' ? stored.contentVersion : '',
+        sha: typeof stored.contentSha === 'string' ? stored.contentSha : ''
+      };
+    } catch (e) { return null; }
+  }
+
   function loadPack() {
     const resource = readResource();
-    if (resource && resource.ver && cmpVer(resource.ver, VERSION) === 0) {
-      applyPack(resource.pack);
-      return;
-    }
-    let saved = null;
-    let savedVer = '';
-    try {
-      if (typeof GM_getValue === 'function') {
-        const stored = GM_getValue('portainerZhPack', null);
-        if (stored && stored.scriptVersion === VERSION) {
-          saved = parsePack(stored);
-          savedVer = typeof stored.contentVersion === 'string' ? stored.contentVersion : '';
-        }
-      }
-    } catch (e) { saved = null; }
-    if (saved && savedVer && cmpVer(savedVer, VERSION) === 0) {
-      applyPack(saved);
-      return;
-    }
-    const seeds = [];
-    if (resource) seeds.push(resource);
-    if (saved) seeds.push({ pack: saved, ver: savedVer, idx: 1000 });
-    fetchPack(seeds);
+    const stored = readStored();
+    if (stored) showPack(stored.pack, stored.ver);
+    else if (resource) showPack(resource.pack, resource.ver);
+    fetchCommitSha(function (remoteSha) {
+      if (!remoteSha) { fallbackHighest(); return; }
+      if (stored && stored.sha && stored.sha === remoteSha) return;
+      fetchBySha(remoteSha, function (ok) {
+        if (!ok) fallbackHighest();
+      });
+    });
   }
 
   loadPack();
