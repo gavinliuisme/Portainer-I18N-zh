@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Portainer 汉化
 // @namespace    https://github.com/gavinliuisme/Portainer-I18N-zh
-// @version      3.7.4
+// @version      3.7.5
 // @description  Portainer CE/BE 界面中文汉化：内置词库 + 正则动态匹配，未翻译文本可收集补译（自定义词条 / 通配符 / XPath 忽略，本地持久化），document-start 注入、绘制前同步替换，无英文闪烁。
 // @author       bygavin
 // @match        http://*:9000/*
@@ -9,8 +9,13 @@
 // @match        http://*:9443/*
 // @match        https://*:9443/*
 // @run-at       document-start
-// @resource     portainerZhPack https://cdn.jsdelivr.net/gh/gavinliuisme/Portainer-I18N-zh@main/portainer-zh-dict.json
+// @resource     portainerZhPack https://quantil.jsdelivr.net/gh/gavinliuisme/Portainer-I18N-zh@main/portainer-zh-dict.json
+// @connect      quantil.jsdelivr.net
+// @connect      fastly.jsdelivr.net
+// @connect      gcore.jsdelivr.net
+// @connect      ghfast.top
 // @grant        GM_getResourceText
+// @grant        GM_xmlhttpRequest
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        GM_registerMenuCommand
@@ -33,7 +38,7 @@
 (function () {
   'use strict';
 
-  const VERSION = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '3.7.4';
+  const VERSION = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '3.7.5';
 
   const DICT = {};
   let packReady = false;
@@ -1652,6 +1657,31 @@
     try { if (typeof GM_setValue === 'function') GM_setValue('portainerZhPack', pack); } catch (e) { }
   }
 
+  const PACK_URLS = [
+    'https://quantil.jsdelivr.net/gh/gavinliuisme/Portainer-I18N-zh@main/portainer-zh-dict.json',
+    'https://fastly.jsdelivr.net/gh/gavinliuisme/Portainer-I18N-zh@main/portainer-zh-dict.json',
+    'https://gcore.jsdelivr.net/gh/gavinliuisme/Portainer-I18N-zh@main/portainer-zh-dict.json',
+    'https://ghfast.top/https://raw.githubusercontent.com/gavinliuisme/Portainer-I18N-zh/main/portainer-zh-dict.json'
+  ];
+
+  function fetchPack(i) {
+    if (packReady || i >= PACK_URLS.length || typeof GM_xmlhttpRequest !== 'function') return;
+    GM_xmlhttpRequest({
+      method: 'GET',
+      url: PACK_URLS[i],
+      timeout: 15000,
+      onload: function (res) {
+        if (packReady) return;
+        let pack = null;
+        try { if (res.status === 200 && res.responseText) pack = parsePack(JSON.parse(res.responseText)); } catch (e) { pack = null; }
+        if (pack) { savePack(pack); applyPack(pack); translateAll(); }
+        else fetchPack(i + 1);
+      },
+      onerror: function () { fetchPack(i + 1); },
+      ontimeout: function () { fetchPack(i + 1); }
+    });
+  }
+
   function loadPack() {
     let pack = null;
     try {
@@ -1666,6 +1696,7 @@
       } catch (e) { pack = null; }
     }
     if (pack) applyPack(pack);
+    else fetchPack(0);
   }
 
   loadPack();

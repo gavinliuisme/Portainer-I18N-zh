@@ -15,13 +15,13 @@ Portainer CE/BE 界面中文汉化：`document-start` 注入 + MutationObserver 
 | 主页 | <https://greasyfork.org/zh-CN/scripts/610268> |
 | 命名空间 | <https://github.com/gavinliuisme/Portainer-I18N-zh> |
 | 许可 | MIT（脚本代码）；词库部分 Apache License 2.0 |
-| 当前版本 | 3.7.4 |
+| 当前版本 | 3.7.5 |
 
 ## 安装
 
 1. 浏览器安装 [Tampermonkey](https://www.tampermonkey.net/) 扩展；
 2. 新建脚本，用 `portainer-zh.user.js` 全部内容整体覆盖默认模板并保存（或在 Greasyfork 主页一键安装）；
-3. 内置词库在 `portainer-zh-dict.json`（`dict` 精确词条、`wildcards` 通配规则、`xpathBuiltin` 内置 XPath）。脚本用 `@resource` 从 `https://github.com/gavinliuisme/Portainer-I18N-zh` 的 `main` 分支加载它。该文件推送到 `main` 之后，油猴会在安装或更新脚本时下载。若资源还没有，打开未翻译管理，点「导入」选这份 JSON，导入一次后记在脚本存储里；
+3. 内置词库在 `portainer-zh-dict.json`（`dict` 精确词条、`wildcards` 通配规则、`xpathBuiltin` 内置 XPath）。脚本优先从 `quantil.jsdelivr.net` 加载（国内可访问；`cdn.jsdelivr.net` 和 `raw.githubusercontent.com` 在国内会被重置）。装不上时再试 fastly、gcore 和 ghfast.top，成功后记在脚本存储里。也可以在未翻译管理里点「导入」选本地 JSON；
 4. 打开 Portainer（如 `https://IP:9443`），`Ctrl+F5` 强刷一次；
 5. 反向代理 / 自定义域名：在元数据块内加一行，例如 `// @match https://portainer.example.com/*`；
 6. 若在 Tampermonkey 脚本设置里改过"注入时机/运行时机"，请改回"默认（遵循 @run-at）"，否则可能退回 document-end 行为（出现英文闪烁）。
@@ -119,6 +119,7 @@ Portainer CE/BE 界面中文汉化：`document-start` 注入 + MutationObserver 
 
 ## 更新日志
 
+- **v3.7.5** 词库地址从 `cdn.jsdelivr.net` 改为 `quantil.jsdelivr.net`（国内直连可用）。资源下载失败时依次尝试 fastly、gcore、ghfast.top，成功后写入脚本存储。
 - **v3.7.4** 拆分：内置词库、通配规则和内置 XPath 抽到 `portainer-zh-dict.json`，脚本通过 `@resource` 从 GitHub 仓库 `main` 加载，减小脚本体积。资源不可用时，可在未翻译管理里导入该 JSON，导入结果记在脚本存储中。
 - **v3.7.3** 修复：调试 API 与导出 JSON 的版本号改为读取脚本 `@version`。调整：自定义通配符优先于内置精确词条和大小写回退，可覆盖错误的内置译文。调整：内置 XPath 改为从组件名锚定列，外层 div 序号变化不再让整组失效；没有独立组件名的 rd-widget 表格仍忽略第 1 列链接和第 3 列，且不再套用到已有专用规则的页面。添加 XPath 后若当前命中 0 个元素，输入框下方保留提示。
 - **v3.7.2** 合规：脚本文件头新增"词库来源与许可声明"（提取自 eysp/portainer-ce 的词条部分遵循 Apache License 2.0，脚本代码 MIT）；仓库新增 LICENSE（MIT 全文）与 LICENSE.eysp-portainer-ce.txt（Apache 2.0 全文副本）。功能与界面无变化。
