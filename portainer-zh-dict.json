@@ -3106,7 +3106,14 @@
       "Your authorized pull count quota as an anonymous user is now": "您作为匿名用户的拉取次数配额已超出。您将无法从 DockerHub 仓库拉取任何镜像。",
       "Your authorized pull count quota as an anonymous user is now exceeded.": "您作为匿名用户的授权拉取次数配额已耗尽。",
       "Your new password must be at least 8 characters long": "新密码的长度必须至少为8个字符",
-      "Are you sure you want to remove the selected tag(s)?": "您确定要移除选中的标签吗？"
+      "Are you sure you want to remove the selected tag(s)?": "您确定要移除选中的标签吗？",
+      "About Portainer": "关于 Portainer",
+      "failed to deploy a stack: compose up operation failed: context deadline exceeded": "堆栈部署失败：compose up 操作失败：上下文超时",
+      "Upgrade Portainer": "升级 Portainer",
+      "Please enter your Portainer License below": "请在下方输入您的 Portainer 许可证",
+      "Get a license": "获取许可证",
+      "Start upgrade": "开始升级",
+      "License": "许可证"
     },
     "fuzzy": {
       "{{1}} results available.": "找到 {{1}} 条结果。",
