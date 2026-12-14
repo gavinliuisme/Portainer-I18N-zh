@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Portainer 汉化
 // @namespace    https://github.com/gavinliuisme/Portainer-I18N-zh
-// @version      3.7.6
+// @version      3.7.7
 // @description  Portainer CE/BE 界面中文汉化：内置词库 + 正则动态匹配，未翻译文本可收集补译（自定义词条 / 通配符 / XPath 忽略，本地持久化），document-start 注入、绘制前同步替换，无英文闪烁。
 // @author       bygavin
 // @match        http://*:9000/*
@@ -38,7 +38,7 @@
 (function () {
   'use strict';
 
-  const VERSION = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '3.7.6';
+  const VERSION = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '3.7.7';
 
   const DICT = {};
   let packReady = false;
@@ -1626,19 +1626,28 @@
     applyFabVisibility();
   }
 
+  function readDictMap(obj, dict, wildcards, forceWild) {
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return;
+    const keys = Object.keys(obj);
+    for (let i = 0; i < keys.length; i++) {
+      const v = obj[keys[i]];
+      if (typeof v !== 'string' || !v) continue;
+      if (forceWild || keys[i].indexOf('*') !== -1) wildcards.push([keys[i], v]);
+      else dict[keys[i]] = v;
+    }
+  }
+
   function parsePack(data) {
     if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
     if (data.dict && typeof data.dict === 'object' && !Array.isArray(data.dict) && Array.isArray(data.xpathBuiltin) && Array.isArray(data.wildcards)) return data;
     if (!data.userDict || typeof data.userDict !== 'object' || Array.isArray(data.userDict) || !Array.isArray(data.xpaths)) return null;
     const dict = {};
     const wildcards = [];
-    const keys = Object.keys(data.userDict);
-    for (let i = 0; i < keys.length; i++) {
-      const v = data.userDict[keys[i]];
-      if (typeof v !== 'string' || !v) continue;
-      if (keys[i].indexOf('*') !== -1) wildcards.push([keys[i], v]);
-      else dict[keys[i]] = v;
-    }
+    const ud = data.userDict;
+    if (ud.exact && typeof ud.exact === 'object' && !Array.isArray(ud.exact)) {
+      readDictMap(ud.exact, dict, wildcards, false);
+      readDictMap(ud.fuzzy, dict, wildcards, true);
+    } else readDictMap(ud, dict, wildcards, false);
     if (!Object.keys(dict).length) return null;
     return { dict: dict, wildcards: wildcards, xpathBuiltin: data.xpaths };
   }
