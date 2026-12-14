@@ -1,6 +1,6 @@
 {
   "app": "portainer-zh",
-  "version": "3.7.10",
+  "version": "3.7.11",
   "builtin": true,
   "userDict": {
     "exact": {
@@ -3113,7 +3113,10 @@
       "Please enter your Portainer License below": "请在下方输入您的 Portainer 许可证",
       "Get a license": "获取许可证",
       "Start upgrade": "开始升级",
-      "License": "许可证"
+      "License": "许可证",
+      "You're about to recreate this container and any non-persisted data will be lost. This container will be removed and another one will be created using the same configuration.": "你即将重新创建此容器，所有非持久化数据都将丢失。系统会先删除当前容器，再使用相同配置新建一个容器。",
+      "When using Microsoft AD authentication, Portainer will delegate user authentication to the Domain Controller(s) configured below; if there is no connectivity, Portainer will fallback to internal authentication.": "使用 Microsoft AD 身份验证时，Portainer 会将用户身份验证委托给下方配置的域控制器；如果无法建立连接，Portainer 将回退到内部身份验证。",
+      "Persistent search:": "持久化搜索："
     },
     "fuzzy": {
       "{{1}} results available.": "找到 {{1}} 条结果。",
