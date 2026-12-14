@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Portainer 汉化
 // @namespace    https://github.com/gavinliuisme/Portainer-I18N-zh
-// @version      3.7.11
+// @version      3.7.12
 // @description  Portainer CE/BE 界面中文汉化：内置词库 + 正则动态匹配，未翻译文本可收集补译（自定义词条 / 通配符 / XPath 忽略，本地持久化），document-start 注入、绘制前同步替换，无英文闪烁。
 // @author       bygavin
 // @match        http://*:9000/*
@@ -9,7 +9,7 @@
 // @match        http://*:9443/*
 // @match        https://*:9443/*
 // @run-at       document-start
-// @resource     portainerZhPack https://quantil.jsdelivr.net/gh/gavinliuisme/Portainer-I18N-zh@main/portainer-zh-dict.json?v=3.7.11
+// @resource     portainerZhPack https://quantil.jsdelivr.net/gh/gavinliuisme/Portainer-I18N-zh@main/portainer-zh-dict.json?v=3.7.12
 // @connect      api.github.com
 // @connect      quantil.jsdelivr.net
 // @connect      fastly.jsdelivr.net
@@ -39,7 +39,7 @@
 (function () {
   'use strict';
 
-  const VERSION = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '3.7.11';
+  const VERSION = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '3.7.12';
 
   const DICT = {};
   let packReady = false;
@@ -176,6 +176,7 @@
   const STORE_IGNORE = '__portainerZhIgnore__';
   const STORE_FAB = '__portainerZhShowFab__';
   const STORE_COLLECT = '__portainerZhCollect__';
+  const STORE_ZH = '__portainerZhShowZh__';
   const PENDING_MAX = 800;
   const IGNORE_MAX = 2000;
   const USER_DICT = new Map();
@@ -183,9 +184,14 @@
   const IGNORED = new Map();
   let savePendingTimer = 0;
   let collectOn = true;
+  let zhOn = true;
 
   function loadCollectPref() {
     try { if (localStorage.getItem(STORE_COLLECT) === '0') collectOn = false; } catch (e) { }
+  }
+
+  function loadZhPref() {
+    try { if (localStorage.getItem(STORE_ZH) === '0') zhOn = false; } catch (e) { }
   }
 
   function nextWildSlot(slot) {
@@ -686,15 +692,22 @@
   const YAML_LIST_RE = /^-\s+\S/;
 
   function translateAttr(el, name) {
+    if (!zhOn) return;
     const v = el.getAttribute(name);
     if (!v || v.length > 300 || !/[A-Za-z]/.test(v)) return;
+    if (!el.__ptzAttr) el.__ptzAttr = {};
+    if (el.__ptzAttr[name] && el.__ptzAttr[name].zh === v) return;
     const t = lookup(v);
-    if (t && t !== v) el.setAttribute(name, t);
+    if (t && t !== v) {
+      el.__ptzAttr[name] = { en: v, zh: t };
+      el.setAttribute(name, t);
+    }
   }
 
   function translateText(node) {
+    if (!zhOn) return;
     const raw = node.nodeValue;
-    if (!raw) return;
+    if (!raw || raw === node.__ptzZh) return;
     const trimmed = raw.trim();
     if (!trimmed || trimmed.length > 300 || !/[A-Za-z]/.test(trimmed)) return;
     if (YAML_SHAPE_RE.test(trimmed) || YAML_LIST_RE.test(trimmed)) return;
@@ -703,7 +716,33 @@
     const lead = raw.slice(0, raw.length - raw.trimStart().length);
     const trail = raw.slice(raw.trimEnd().length);
     const next = lead + t + trail;
-    if (next !== raw) node.nodeValue = next;
+    if (next !== raw) {
+      node.__ptzEn = raw;
+      node.__ptzZh = next;
+      node.nodeValue = next;
+    }
+  }
+
+  function restoreEnglish(root) {
+    if (!root) return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
+      acceptNode: function (node) {
+        if (node.nodeType === 1 && node.closest && node.closest('.ptz-ui')) return NodeFilter.FILTER_REJECT;
+        return NodeFilter.FILTER_ACCEPT;
+      }
+    });
+    let n = walker.root;
+    do {
+      if (n.nodeType === 3) {
+        if (n.__ptzEn != null) n.nodeValue = n.__ptzEn;
+      } else if (n.nodeType === 1 && n.__ptzAttr) {
+        const names = Object.keys(n.__ptzAttr);
+        for (let i = 0; i < names.length; i++) {
+          const rec = n.__ptzAttr[names[i]];
+          if (rec && rec.en != null) n.setAttribute(names[i], rec.en);
+        }
+      }
+    } while ((n = walker.nextNode()));
   }
 
   function translateSubtree(root) {
@@ -783,6 +822,7 @@
   }
 
   function translateAll() {
+    if (!zhOn) return;
     if (XPATH_LIST.length) { XPATH_DIRTY = true; XPATH_TS = 0; }
     try { translateSubtree(document.documentElement); } catch (e) {  }
   }
@@ -812,10 +852,11 @@
   let btnClearXpathEl = null;
   let btnCollectEl = null;
   let btnFabEl = null;
+  let btnZhEl = null;
   let activeTab = 'pending';
   let hintTimer = 0;
   let fabVisible = false;
-  let menuApi = null, menuIdFab = null, menuIdCollect = null;
+  let menuApi = null, menuIdFab = null, menuIdCollect = null, menuIdZh = null;
   let builtinShown = 200, lastQuery = null;
   const TAB_BTNS = {};
 
@@ -1337,6 +1378,23 @@
     refreshMenu();
     setHint(collectOn ? '已恢复收集未翻译文本' : '已暂停收集未翻译文本（翻译不受影响）');
   }
+  function syncZhBtn() {
+    if (!btnZhEl) return;
+    btnZhEl.textContent = zhOn ? '译文 开' : '译文 关';
+    btnZhEl.classList.toggle('ptz-off', !zhOn);
+    btnZhEl.title = zhOn
+      ? '当前显示译文，点击切换为英文（记住选择）'
+      : '当前显示英文，点击切换为译文（记住选择）';
+  }
+  function setShowZh(v) {
+    zhOn = !!v;
+    try { localStorage.setItem(STORE_ZH, zhOn ? '1' : '0'); } catch (e) { }
+    if (zhOn) translateAll();
+    else restoreEnglish(document.documentElement);
+    syncZhBtn();
+    refreshMenu();
+    setHint(zhOn ? '已显示译文' : '已显示英文');
+  }
   function detectMenuApi() {
     if (typeof GM_registerMenuCommand === 'function') return GM_registerMenuCommand;
     if (typeof GM !== 'undefined' && GM && typeof GM.registerMenuCommand === 'function') return GM.registerMenuCommand.bind(GM);
@@ -1346,12 +1404,16 @@
     if (!menuApi || typeof GM_unregisterMenuCommand !== 'function') return;
     if (menuIdFab != null) { try { GM_unregisterMenuCommand(menuIdFab); } catch (e) { } menuIdFab = null; }
     if (menuIdCollect != null) { try { GM_unregisterMenuCommand(menuIdCollect); } catch (e) { } menuIdCollect = null; }
+    if (menuIdZh != null) { try { GM_unregisterMenuCommand(menuIdZh); } catch (e) { } menuIdZh = null; }
     try {
       menuIdFab = menuApi(fabVisible ? '隐藏右下角悬浮按钮' : '显示右下角悬浮按钮', function () { setFabVisible(!fabVisible); });
     } catch (e) { menuIdFab = null; }
     try {
       menuIdCollect = menuApi(collectOn ? '收集未翻译项：开' : '收集未翻译项：关', function () { setCollect(!collectOn); });
     } catch (e) { menuIdCollect = null; }
+    try {
+      menuIdZh = menuApi(zhOn ? '显示译文：开' : '显示译文：关', function () { setShowZh(!zhOn); });
+    } catch (e) { menuIdZh = null; }
   }
   function registerMenu() {
     menuApi = detectMenuApi();
@@ -1490,12 +1552,16 @@
     btnCollectEl = h('button', 'ptz-btn', '');
     btnCollectEl.addEventListener('click', function () { setCollect(!collectOn); });
     syncCollectBtn();
+    btnZhEl = h('button', 'ptz-btn', '');
+    btnZhEl.addEventListener('click', function () { setShowZh(!zhOn); });
+    syncZhBtn();
     btnFabEl = h('button', 'ptz-btn', '');
     btnFabEl.addEventListener('click', function () { setFabVisible(!fabVisible); });
     syncFabBtn();
     btnExport.addEventListener('click', exportData);
     btnImport.addEventListener('click', function () { fileInput.click(); });
     btnClose.addEventListener('click', closePanelFn);
+    headBtns.appendChild(btnZhEl);
     headBtns.appendChild(btnCollectEl);
     headBtns.appendChild(btnFabEl);
     headBtns.appendChild(btnExport);
@@ -1897,6 +1963,7 @@
   loadStores();
   loadFabPref();
   loadCollectPref();
+  loadZhPref();
   boot();
   ensureUI();
   registerMenu();
@@ -1934,6 +2001,8 @@
       locateXpath: highlightXpathOnPage,
       setCollect: setCollect,
       isCollecting: function () { return collectOn; },
+      setShowZh: setShowZh,
+      isShowingZh: function () { return zhOn; },
       getXpathBuiltins: function () { return XPATH_BUILTIN.slice(); },
       importData: importData,
       openPanel: openPanelFn,

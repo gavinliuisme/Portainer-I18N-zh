@@ -15,16 +15,16 @@ Portainer CE/BE 界面中文汉化：`document-start` 注入 + MutationObserver 
 | 主页 | <https://greasyfork.org/zh-CN/scripts/610268> |
 | 命名空间 | <https://github.com/gavinliuisme/Portainer-I18N-zh> |
 | 许可 | MIT（脚本代码）；词库部分 Apache License 2.0 |
-| 当前版本 | 3.7.11 |
+| 当前版本 | 3.7.12 |
 
 ## 安装
 
-1. 浏览器安装 [Tampermonkey](https://www.tampermonkey.net/) 扩展；
+1. 浏览器安装 [Tampermonkey](https://www.tampermonkey.net/) 或 [ScriptCat](https://scriptcat.org/zh-CN) 扩展；
 2. 新建脚本，用 `portainer-zh.user.js` 全部内容整体覆盖默认模板并保存（或在 Greasyfork 主页一键安装）；
 3. 内置词库在 `portainer-zh-dict.json`。顶层 `"builtin": true` 表示这是内置词库，导入时只有带这个字段才会替换内置词库。`userDict.exact` 是精确匹配，`userDict.fuzzy` 是 `{{1}}`、`{{2}}` 模糊匹配，`xpaths` 是内置 XPath 数组。脚本优先从 `quantil.jsdelivr.net` 加载。内网打不开时，先把该 JSON 下载到本机，打开未翻译管理，点「导入」选这个文件，导入一次后记在脚本存储里；
 4. 打开 Portainer（如 `https://IP:9443`），`Ctrl+F5` 强刷一次；
 5. 反向代理 / 自定义域名：在元数据块内加一行，例如 `// @match https://portainer.example.com/*`；
-6. 若在 Tampermonkey 脚本设置里改过"注入时机/运行时机"，请改回"默认（遵循 @run-at）"，否则可能退回 document-end 行为（出现英文闪烁）。
+6. 若在 Tampermonkey 或 ScriptCat 的脚本设置里改过"注入时机/运行时机"，请改回"默认（遵循 @run-at）"，否则可能退回 document-end 行为（出现英文闪烁）。
 
 ## 功能特性
 
@@ -39,6 +39,7 @@ Portainer CE/BE 界面中文汉化：`document-start` 注入 + MutationObserver 
 - **定位高亮**：未翻译条目与 XPath 规则均可"定位"——滚动到目标元素并高亮 2 秒；
 - **不可见元素自动忽略**：hidden / display:none / visibility:hidden 内文本不收集；
 - **收集开关**：面板头部按钮 + 油猴脚本菜单双入口，随时暂停/恢复收集；
+- **译文开关**：面板头部「译文 开/关」和脚本菜单可随时在英文与译文之间切换，选择会记住；
 - **悬浮按钮显隐**：默认隐藏右下角悬浮按钮，面板头部"悬浮 开/关"或脚本菜单控制并记住选择；
 - **导出/导入 JSON**：备份或跨站点迁移。
 
@@ -119,6 +120,7 @@ Portainer CE/BE 界面中文汉化：`document-start` 注入 + MutationObserver 
 
 ## 更新日志
 
+- **v3.7.12** 面板和脚本菜单可随时切换英文或译文，选择会记住。
 - **v3.7.11** XPath「定位」高亮当前可见的全部命中元素。
 - **v3.7.10** 词库新旧改看 GitHub 上 `portainer-zh-dict.json` 的最新提交。只更新词库、不改脚本也会在下次打开页面时拉到新文件。查不到提交记录时，仍从多个地址里选 `version` 最高的一份。
 - **v3.7.9** 词库下载地址带上 `?v=` 脚本版本。`@resource` 和多个下载地址按内容版本一起判断：与脚本一致的优先，都不一致时用版本号最高的。脚本版本变了不再沿用上一版本地词库。
