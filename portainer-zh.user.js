@@ -200,13 +200,17 @@
   }
 
   const REGEX_BASE_LEN = REGEX_RULES.length;
+  const FUZZY = [];
   function installPackWildcards(list) {
     REGEX_RULES.length = REGEX_BASE_LEN;
+    FUZZY.length = 0;
     const rows = Array.isArray(list) ? list : [];
     for (let i = 0; i < rows.length; i++) {
       (function (pat, zh) {
         if (!pat || typeof zh !== 'string') return;
-        const c = wildRe(String(pat));
+        pat = String(pat);
+        FUZZY.push([pat, zh]);
+        const c = wildRe(pat);
         REGEX_RULES.push([c.re, function (m) {
           if (zh.indexOf('*') === -1) return zh;
           let idx = 1;
@@ -1139,7 +1143,13 @@
   function makeBuiltRow(en, zh) {
     const row = h('div', 'ptz-row');
     row.dataset.en = en;
-    row.appendChild(h('div', 'ptz-en', en));
+    const enLine = h('div', 'ptz-en', en);
+    if (wildHas(en)) {
+      const tag = h('span', 'ptz-wtag', '模糊');
+      tag.title = '内置模糊匹配：* 匹配任意内容，译文中的 * 按顺序回填';
+      enLine.appendChild(tag);
+    }
+    row.appendChild(enLine);
     const edit = h('div', 'ptz-edit');
     const zhSpan = h('span', 'ptz-zh', zh);
     const btnCopy = h('button', 'ptz-btn', '复制');
@@ -1174,7 +1184,7 @@
     if (!panelEl || panelEl.hidden) return;
     if (cntPendingEl) cntPendingEl.textContent = String(PENDING.size);
     if (cntUserEl) cntUserEl.textContent = String(USER_DICT.size);
-    if (cntBuiltinEl) cntBuiltinEl.textContent = String(Object.keys(DICT).length);
+    if (cntBuiltinEl) cntBuiltinEl.textContent = String(Object.keys(DICT).length + FUZZY.length);
     if (cntIgnoreEl) cntIgnoreEl.textContent = String(IGNORED.size + XPATH_IGN.size);
     const listEl = panelEl.querySelector('.ptz-list');
     if (!listEl) return;
@@ -1199,6 +1209,11 @@
       entries.reverse();
     } else if (activeTab === 'builtin') {
       entries = [];
+      for (let i = 0; i < FUZZY.length; i++) {
+        const k = FUZZY[i][0];
+        const v = FUZZY[i][1];
+        if (!q || k.toLowerCase().indexOf(q) !== -1 || v.toLowerCase().indexOf(q) !== -1) entries.push([k, v]);
+      }
       for (const k in DICT) {
         if (!q || k.toLowerCase().indexOf(q) !== -1 || DICT[k].toLowerCase().indexOf(q) !== -1) entries.push([k, DICT[k]]);
       }
@@ -1575,7 +1590,7 @@
         catch (e) { setHint('导入失败：JSON 解析错误'); renderPanel(); return; }
         const pack = parsePack(data);
         const n = importData(data);
-        setHint(pack ? ('已导入内置词库：' + Object.keys(DICT).length + ' 条') : (n > 0 ? '导入成功：' + n + ' 条' : '没有可导入的新条目'));
+        setHint(pack ? ('已导入内置词库：精确 ' + Object.keys(DICT).length + ' 条，模糊 ' + FUZZY.length + ' 条') : (n > 0 ? '导入成功：' + n + ' 条' : '没有可导入的新条目'));
         renderPanel();
       };
       reader.readAsText(f);
