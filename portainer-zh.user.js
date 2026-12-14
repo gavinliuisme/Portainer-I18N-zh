@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Portainer 汉化
 // @namespace    https://github.com/gavinliuisme/Portainer-I18N-zh
-// @version      3.7.7
+// @version      3.7.8
 // @description  Portainer CE/BE 界面中文汉化：内置词库 + 正则动态匹配，未翻译文本可收集补译（自定义词条 / 通配符 / XPath 忽略，本地持久化），document-start 注入、绘制前同步替换，无英文闪烁。
 // @author       bygavin
 // @match        http://*:9000/*
@@ -38,7 +38,7 @@
 (function () {
   'use strict';
 
-  const VERSION = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '3.7.7';
+  const VERSION = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '3.7.8';
 
   const DICT = {};
   let packReady = false;
@@ -138,7 +138,7 @@
   const WILD_LIST = [];
   const WILD_IGN = [];
 
-  function wildHas(s) { return s.indexOf('*') !== -1 || s.indexOf('?') !== -1; }
+  function wildHas(s) { return s.indexOf('*') !== -1 || s.indexOf('?') !== -1 || /\{\{\d+\}\}/.test(s); }
 
   function lookup(raw) {
     const key = norm(raw);
@@ -187,16 +187,48 @@
     try { if (localStorage.getItem(STORE_COLLECT) === '0') collectOn = false; } catch (e) { }
   }
 
+  function nextWildSlot(slot) {
+    let n = 1;
+    while (slot[String(n)]) n++;
+    return String(n);
+  }
+
   function wildRe(pat) {
     let out = '';
+    const slot = {};
     let groups = 0;
     for (let i = 0; i < pat.length; i++) {
+      const named = pat.slice(i).match(/^\{\{(\d+)\}\}/);
+      if (named) {
+        const n = named[1];
+        if (slot[n]) out += '\\' + slot[n];
+        else { groups++; slot[n] = groups; out += '(.*)'; }
+        i += named[0].length - 1;
+        continue;
+      }
       const c = pat[i];
-      if (c === '*') { out += '(.*)'; groups++; }
-      else if (c === '?') { out += '(.)'; groups++; }
-      else out += c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      if (c === '*' || c === '?') {
+        const n = nextWildSlot(slot);
+        groups++;
+        slot[n] = groups;
+        out += c === '*' ? '(.*)' : '(.)';
+        continue;
+      }
+      out += c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     }
-    return { re: new RegExp('^' + out + '$', 'i'), groups: groups };
+    return { re: new RegExp('^' + out + '$', 'i'), groups: groups, slot: slot };
+  }
+
+  function fillWild(zh, m, slot) {
+    if (/\{\{\d+\}\}/.test(zh)) {
+      return zh.replace(/\{\{(\d+)\}\}/g, function (_, n) {
+        const g = slot && slot[n] ? slot[n] : Number(n);
+        return m[g] || '';
+      });
+    }
+    if (zh.indexOf('*') === -1) return zh;
+    let idx = 1;
+    return zh.replace(/\*/g, function () { return m[idx++] || ''; });
   }
 
   const REGEX_BASE_LEN = REGEX_RULES.length;
@@ -211,11 +243,7 @@
         pat = String(pat);
         FUZZY.push([pat, zh]);
         const c = wildRe(pat);
-        REGEX_RULES.push([c.re, function (m) {
-          if (zh.indexOf('*') === -1) return zh;
-          let idx = 1;
-          return zh.replace(/\*/g, function () { return idx <= c.groups ? (m[idx++] || '') : ''; });
-        }]);
+        REGEX_RULES.push([c.re, function (m) { return fillWild(zh, m, c.slot); }]);
       })(rows[i][0], rows[i][1]);
     }
   }
@@ -224,7 +252,7 @@
     WILD_LIST.length = 0;
     WILD_IGN.length = 0;
     USER_DICT.forEach(function (v, k) {
-      if (wildHas(k)) { const w = wildRe(k); WILD_LIST.push({ re: w.re, groups: w.groups, zh: v }); }
+      if (wildHas(k)) { const w = wildRe(k); WILD_LIST.push({ re: w.re, slot: w.slot, zh: v }); }
     });
     IGNORED.forEach(function (v, k) { if (wildHas(k)) WILD_IGN.push(wildRe(k)); });
   }
@@ -234,12 +262,7 @@
       const w = WILD_LIST[i];
       const m = key.match(w.re);
       if (!m) continue;
-      let zh = w.zh;
-      if (zh.indexOf('*') !== -1) {
-        let idx = 1;
-        zh = zh.replace(/\*/g, function () { return idx <= w.groups ? (m[idx++] || '') : ''; });
-      }
-      return zh;
+      return fillWild(w.zh, m, w.slot);
     }
     return null;
   }
@@ -262,12 +285,9 @@
   }
 
   function autoWild(s) {
-    return String(s == null ? '' : s)
-      .replace(/\b\d{4}-\d{1,2}-\d{1,2}(?:[T ]\d{1,2}:\d{2}(?::\d{2})?)?\b/g, '*')
-      .replace(/\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s*\d{4})?\b/gi, '*')
-      .replace(/\b\d{1,2}(?:st|nd|rd|th)?\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?,?(?:\s*\d{4})?\b/gi, '*')
-      .replace(/\b\d{1,2}:\d{2}(?::\d{2})?\b/g, '*')
-      .replace(/\b\d+(?:,\d{3})*(?:\.\d+)?(?:st|nd|rd|th)?\b/gi, '*');
+    const re = /\b\d{4}-\d{1,2}-\d{1,2}(?:[T ]\d{1,2}:\d{2}(?::\d{2})?)?\b|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s*\d{4})?\b|\b\d{1,2}(?:st|nd|rd|th)?\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?,?(?:\s*\d{4})?\b|\b\d{1,2}:\d{2}(?::\d{2})?\b|\b\d+(?:,\d{3})*(?:\.\d+)?(?:st|nd|rd|th)?\b/gi;
+    let n = 0;
+    return String(s == null ? '' : s).replace(re, function () { n++; return '{{' + n + '}}'; });
   }
 
   const hasZh = (s) => { for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); if (c >= 0x4e00 && c <= 0x9fff) return true; } return false; };
@@ -896,12 +916,12 @@
       b.addEventListener('click', fn);
       return b;
     }
-    menu.appendChild(menuItem('转自定义', '把英文填充到"自定义"输入框并切换过去（含数字可先点 N→* 转通配符）', function () {
+    menu.appendChild(menuItem('转自定义', '把英文填充到"自定义"输入框并切换过去（含数字可先点 N→{{n}} 转通配符）', function () {
       if (addEnInputEl) addEnInputEl.value = en;
       if (addZhInputEl) addZhInputEl.value = '';
       switchTab('user');
       if (addEnInputEl) addEnInputEl.focus();
-      setHint(/\d/.test(en) ? '已填充到自定义：可先点 N→* 把数字转为通配符（译文数字同步转换），再输入译文添加'
+      setHint(/\d/.test(en) ? '已填充到自定义：可先点 N→{{n}} 把数字转为通配符（译文数字同步转换），再输入译文添加'
                             : '已填充到自定义输入框，输入译文后点"添加"');
     }));
     menu.appendChild(menuItem('转忽略', '把英文填充到"已忽略"输入框并切换过去（可改成通配符后再添加）', function () {
@@ -945,7 +965,7 @@
     btnSave.addEventListener('click', function () {
       if (addUserTranslation(en, input.value)) {
         translateAll();
-        if (/\d/.test(en)) setHint('提示：含数字的文本可在"自定义"页签用 N→* 转为通配符，匹配同类文本');
+        if (/\d/.test(en)) setHint('提示：含数字的文本可在"自定义"页签用 N→{{n}} 转为通配符，匹配同类文本');
         renderPanel();
       }
       else { input.style.borderColor = '#e5484d'; input.focus(); }
@@ -1039,12 +1059,12 @@
     const add = h('div', 'ptz-add');
     const enInput = h('input', 'ptz-input', '');
     enInput.type = 'text';
-    enInput.placeholder = '英文原文（支持 * / ?）';
+    enInput.placeholder = '英文原文（模糊用 {{1}}，也支持 * / ?）';
     const zhInput = h('input', 'ptz-input', '');
     zhInput.type = 'text';
     zhInput.placeholder = '中文译文';
-    const btnWild = h('button', 'ptz-btn', 'N→*');
-    btnWild.title = '把英文中的数字/日期自动转换为通配符 *（如 "Up 2 hours" → "Up * hours"）；译文有内容时同步转换，与英文通配符按顺序对应';
+    const btnWild = h('button', 'ptz-btn', 'N→{{n}}');
+    btnWild.title = '把英文中的数字/日期从左到右变成 {{1}}、{{2}}（如 "Up 2 hours" → "Up {{1}} hours"）；译文有内容时同步编号，要换序就改译文里的数字';
     btnWild.addEventListener('click', function () {
       const before = enInput.value;
       enInput.value = autoWild(before);
@@ -1080,8 +1100,8 @@
     const patInput = h('input', 'ptz-input', '');
     patInput.type = 'text';
     patInput.placeholder = '英文 / 通配符 / XPath（以 / 开头，tr[*] 匹配所有行）';
-    const btnWild = h('button', 'ptz-btn', 'N→*');
-    btnWild.title = '把数字/日期自动转换为通配符 *（仅对文本规则有效）';
+    const btnWild = h('button', 'ptz-btn', 'N→{{n}}');
+    btnWild.title = '把数字/日期从左到右变成 {{1}}、{{2}}（仅对文本规则有效）';
     btnWild.addEventListener('click', function () {
       if (/^[(\//]/.test(patInput.value.trim())) { setHint('XPath 规则不需要转换通配符'); return; }
       patInput.value = autoWild(patInput.value);
@@ -1146,7 +1166,7 @@
     const enLine = h('div', 'ptz-en', en);
     if (wildHas(en)) {
       const tag = h('span', 'ptz-wtag', '模糊');
-      tag.title = '内置模糊匹配：* 匹配任意内容，译文中的 * 按顺序回填';
+      tag.title = '内置模糊匹配：{{1}}、{{2}} 对应各段内容，同一编号可重复，译文里可以换序';
       enLine.appendChild(tag);
     }
     row.appendChild(enLine);
@@ -1338,7 +1358,11 @@
   function exportData() {
     const payload = {
       app: 'portainer-zh', version: VERSION, exportedAt: new Date().toISOString(),
-      userDict: (function () { const o = {}; USER_DICT.forEach(function (v, k) { o[k] = v; }); return o; })(),
+      userDict: (function () {
+        const exact = {}, fuzzy = {};
+        USER_DICT.forEach(function (v, k) { if (wildHas(k)) fuzzy[k] = v; else exact[k] = v; });
+        return { exact: exact, fuzzy: fuzzy };
+      })(),
       pending: (function () { const o = {}; PENDING.forEach(function (v, k) { o[k] = v; }); return o; })(),
       ignored: (function () { const o = {}; IGNORED.forEach(function (v, k) { o[k] = v; }); return o; })(),
       xpaths: (function () { const o = {}; XPATH_IGN.forEach(function (v, k) { o[k] = v; }); return o; })()
@@ -1369,10 +1393,17 @@
     let n = 0;
     const hasWrapper = Object.prototype.hasOwnProperty.call(data, 'userDict') || Object.prototype.hasOwnProperty.call(data, 'pending');
     const ud = hasWrapper ? (data.userDict && typeof data.userDict === 'object' ? data.userDict : {}) : data;
-    Object.keys(ud).forEach(function (k) {
-      const v = ud[k];
-      if (typeof v === 'string' && addUserTranslation(k, v, true)) n++;
-    });
+    function takeUserMap(obj) {
+      if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return;
+      Object.keys(obj).forEach(function (k) {
+        const v = obj[k];
+        if (typeof v === 'string' && addUserTranslation(k, v, true)) n++;
+      });
+    }
+    if (ud.exact && typeof ud.exact === 'object' && !Array.isArray(ud.exact)) {
+      takeUserMap(ud.exact);
+      takeUserMap(ud.fuzzy);
+    } else takeUserMap(ud);
     if (data.pending && typeof data.pending === 'object' && !Array.isArray(data.pending)) {
       Object.keys(data.pending).forEach(function (k) {
         const key = norm(k);
@@ -1647,7 +1678,7 @@
     for (let i = 0; i < keys.length; i++) {
       const v = obj[keys[i]];
       if (typeof v !== 'string' || !v) continue;
-      if (forceWild || keys[i].indexOf('*') !== -1) wildcards.push([keys[i], v]);
+      if (forceWild || keys[i].indexOf('*') !== -1 || /\{\{\d+\}\}/.test(keys[i])) wildcards.push([keys[i], v]);
       else dict[keys[i]] = v;
     }
   }

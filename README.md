@@ -15,13 +15,13 @@ Portainer CE/BE 界面中文汉化：`document-start` 注入 + MutationObserver 
 | 主页 | <https://greasyfork.org/zh-CN/scripts/610268> |
 | 命名空间 | <https://github.com/gavinliuisme/Portainer-I18N-zh> |
 | 许可 | MIT（脚本代码）；词库部分 Apache License 2.0 |
-| 当前版本 | 3.7.7 |
+| 当前版本 | 3.7.8 |
 
 ## 安装
 
 1. 浏览器安装 [Tampermonkey](https://www.tampermonkey.net/) 扩展；
 2. 新建脚本，用 `portainer-zh.user.js` 全部内容整体覆盖默认模板并保存（或在 Greasyfork 主页一键安装）；
-3. 内置词库在 `portainer-zh-dict.json`。`userDict.exact` 是精确匹配，`userDict.fuzzy` 是带 `*` 的模糊匹配，`xpaths` 是内置 XPath 数组。脚本优先从 `quantil.jsdelivr.net` 加载。内网打不开时，先把该 JSON 下载到本机，打开未翻译管理，点「导入」选这个文件，导入一次后记在脚本存储里；
+3. 内置词库在 `portainer-zh-dict.json`。`userDict.exact` 是精确匹配，`userDict.fuzzy` 是 `{{1}}`、`{{2}}` 模糊匹配，`xpaths` 是内置 XPath 数组。脚本优先从 `quantil.jsdelivr.net` 加载。内网打不开时，先把该 JSON 下载到本机，打开未翻译管理，点「导入」选这个文件，导入一次后记在脚本存储里；
 4. 打开 Portainer（如 `https://IP:9443`），`Ctrl+F5` 强刷一次；
 5. 反向代理 / 自定义域名：在元数据块内加一行，例如 `// @match https://portainer.example.com/*`；
 6. 若在 Tampermonkey 脚本设置里改过"注入时机/运行时机"，请改回"默认（遵循 @run-at）"，否则可能退回 document-end 行为（出现英文闪烁）。
@@ -64,9 +64,9 @@ Portainer CE/BE 界面中文汉化：`document-start` 注入 + MutationObserver 
 
 ### 词库扩充（维护者）
 
-- 精确词：往 `portainer-zh-dict.json` 的 `userDict.exact` 里加 `"英文": "中文"`（整句匹配、区分大小写）；带 `*` 的模糊规则放 `userDict.fuzzy`；内置 XPath 放在 `xpaths` 数组。改完推到 `main` 并更新脚本版本，油猴才会重新下载这份 JSON；
+- 精确词：往 `portainer-zh-dict.json` 的 `userDict.exact` 里加 `"英文": "中文"`（整句匹配、区分大小写）；模糊规则放 `userDict.fuzzy`，用 `{{1}}`、`{{2}}` 标记各段（同一编号可重复，译文里可以换序）；内置 XPath 放在 `xpaths` 数组。改完推到 `main` 并更新脚本版本，油猴才会重新下载这份 JSON；
 - 大小写不敏感回退无需手工维护：`LOWER` 由 `buildLower(DICT)` 运行时自动派生（仅收录小写形态与原文不同的键，大小写碰撞且译文不同的歧义键自动剔除）；
-- 动态文本（带数字/变量）：往 `REGEX_RULES` 里加 `[正则, 函数]`，或在面板"自定义"页签添加通配符词条（`*` / `?`）。匹配顺序：用户精确词条、用户通配符，然后才是内置精确词条、大小写回退和内置正则。
+- 动态文本（带数字/变量）：往 `REGEX_RULES` 里加 `[正则, 函数]`，或在面板"自定义"页签添加模糊词条（`{{1}}` / `*` / `?`）。匹配顺序：用户精确词条、用户模糊规则，然后才是内置精确词条、大小写回退和内置正则。面板导出的 `userDict` 也分成 `exact` 和 `fuzzy`。
 
 ### 控制台调试 API（`window.__portainerZh`）
 
@@ -119,6 +119,7 @@ Portainer CE/BE 界面中文汉化：`document-start` 注入 + MutationObserver 
 
 ## 更新日志
 
+- **v3.7.8** 面板导入导出的 `userDict` 拆成 `exact` 与 `fuzzy`。模糊匹配改为 `{{1}}`、`{{2}}` 编号回填，同一编号可重复、译文可换序；旧的 `*` 仍按从左到右回填。
 - **v3.7.7** `userDict` 拆成 `exact`（精确匹配）和 `fuzzy`（`*` 模糊匹配）。仍可用面板导入该 JSON。
 - **v3.7.6** `portainer-zh-dict.json` 改为与面板导入相同的结构：`userDict`（含 `*` 通配键）和 `xpaths`。内网可下载该文件后在未翻译管理里导入。
 - **v3.7.5** 词库地址从 `cdn.jsdelivr.net` 改为 `quantil.jsdelivr.net`（国内直连可用）。资源下载失败时依次尝试 fastly、gcore、ghfast.top，成功后写入脚本存储。
