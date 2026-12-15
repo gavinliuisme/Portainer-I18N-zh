@@ -1,4 +1,13 @@
-# 网页汉化（Tampermonkey 用户脚本）
+# 网页汉化
+
+## 已支持的内置库
+
+| 网站 | 内置库 | 文件 |
+| --- | --- | --- |
+| [https://console.tailscale.com](https://console.tailscale.com) | Tailscale | `tailscale-zh-dict.json`（打开该站自动选用） |
+| 无固定网址，加入后在「内置」页签选择 | Portainer | `portainer-zh-dict.json` |
+
+清单文件是 `builtin-packs.json`。有固定网址的库写在 `match` 里。
 
 已加入网站的界面汉化：`document-start` 注入 + MutationObserver 绘制前同步替换，页面新增/修改的文本在浏览器绘制之前就完成翻译，首帧即中文、无英文闪烁。内置词库按网站选择；未翻译文本可收集、补译并持久化，下次访问自动应用。
 
