@@ -1,14 +1,13 @@
 // ==UserScript==
 // @name         Portainer 汉化
 // @namespace    https://github.com/gavinliuisme/Portainer-I18N-zh
-// @version      3.7.16
+// @version      3.7.15
 // @description  已加入网站的界面汉化：内置词库按网站选择，未翻译文本可收集补译。document-start 注入、绘制前同步替换。
 // @author       bygavin
 // @match        http://*/*
 // @match        https://*/*
-// @match        https://console.tailscale.com/*
 // @run-at       document-start
-// @resource     zhPackList https://quantil.jsdelivr.net/gh/gavinliuisme/Portainer-I18N-zh@main/builtin-packs.json?v=3.7.16
+// @resource     zhPackList https://quantil.jsdelivr.net/gh/gavinliuisme/Portainer-I18N-zh@main/builtin-packs.json?v=3.7.15
 // @connect      api.github.com
 // @connect      quantil.jsdelivr.net
 // @connect      fastly.jsdelivr.net
@@ -39,7 +38,7 @@
 (function () {
   'use strict';
 
-  const VERSION = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '3.7.16';
+  const VERSION = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '3.7.15';
 
   const DICT = {};
   let packReady = false;
