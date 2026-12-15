@@ -1,13 +1,13 @@
 // ==UserScript==
 // @name         Portainer 汉化
 // @namespace    https://github.com/gavinliuisme/Portainer-I18N-zh
-// @version      3.7.14
-// @description  Portainer CE/BE 界面中文汉化：内置词库 + 正则动态匹配，未翻译文本可收集补译（自定义词条 / 通配符 / XPath 忽略，本地持久化），document-start 注入、绘制前同步替换，无英文闪烁。
+// @version      3.7.15
+// @description  已加入网站的界面汉化：内置词库按网站选择，未翻译文本可收集补译。document-start 注入、绘制前同步替换。
 // @author       bygavin
 // @match        http://*/*
 // @match        https://*/*
 // @run-at       document-start
-// @resource     portainerZhPack https://quantil.jsdelivr.net/gh/gavinliuisme/Portainer-I18N-zh@main/portainer-zh-dict.json?v=3.7.14
+// @resource     zhPackList https://quantil.jsdelivr.net/gh/gavinliuisme/Portainer-I18N-zh@main/builtin-packs.json?v=3.7.15
 // @connect      api.github.com
 // @connect      quantil.jsdelivr.net
 // @connect      fastly.jsdelivr.net
@@ -38,7 +38,7 @@
 (function () {
   'use strict';
 
-  const VERSION = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '3.7.14';
+  const VERSION = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '3.7.15';
 
   const DICT = {};
   let packReady = false;
@@ -838,7 +838,7 @@
 
   let panelEl = null, fabEl = null, fabIcoEl = null, badgeEl = null, fileInput = null;
   let listScrollEl = null;
-  let searchInputEl = null, cntPendingEl = null, cntUserEl = null, cntBuiltinEl = null, cntIgnoreEl = null;
+  let searchInputEl = null, packSelectEl = null, packSelectWrap = null, cntPendingEl = null, cntUserEl = null, cntBuiltinEl = null, cntIgnoreEl = null;
   let btnSearchIgnore = null;
   let addRowUserEl = null, addRowIgnoreEl = null, addEnInputEl = null, addZhInputEl = null, addPatInputEl = null;
   let btnClearPendingEl = null, btnIgnoreAllEl = null, btnClearIgnoreEl = null, btnClearDictEl = null;
@@ -891,6 +891,9 @@
     '#ptz-panel .ptz-tabs{display:flex;border-bottom:1px solid #2c3342;}',
     '#ptz-panel .ptz-tabs button{flex:1;background:none;border:none;color:#9aa3b2;padding:9px 0;cursor:pointer;font-size:13px;font-family:inherit;text-align:center;}',
     '#ptz-panel .ptz-tabs button.active{color:#fff;border-bottom:2px solid #2f7ce1;}',
+    '#ptz-panel .ptz-pack{padding:8px 14px 0;}',
+    '#ptz-panel .ptz-pack[hidden]{display:none!important;}',
+    '#ptz-panel .ptz-pack select{width:100%;box-sizing:border-box;}',
     '#ptz-panel .ptz-search{display:flex;gap:6px;align-items:center;padding:8px 14px;border-bottom:1px solid #232936;}',
     '#ptz-panel .ptz-search .ptz-input{flex:1;min-width:0;box-sizing:border-box;}',
     '.ptz-input{flex:1;background:#20262f;border:1px solid #333c4d;border-radius:6px;color:#e8e8e8;',
@@ -1270,6 +1273,7 @@
     if (btnAiSaveEl) btnAiSaveEl.hidden = activeTab !== 'pending';
     if (btnAiConfigEl) btnAiConfigEl.hidden = activeTab !== 'pending';
     if (aiConfigRowEl && activeTab !== 'pending') aiConfigRowEl.hidden = true;
+    if (packSelectWrap) packSelectWrap.hidden = activeTab !== 'builtin';
     listEl.textContent = '';
     let entries;
     if (activeTab === 'pending') {
@@ -1334,7 +1338,7 @@
       listEl.appendChild(h('div', 'ptz-empty', q ? '没有匹配的条目' :
         (activeTab === 'pending' ? (collectOn ? '当前页面暂未发现未翻译文本' : '收集已暂停：点击头部"收集 开"恢复收集未翻译文本') :
          activeTab === 'user' ? '还没有自定义翻译，可在上方直接输入添加' :
-         activeTab === 'builtin' ? '内置词库只读，可搜索后点"复制"到自定义词库修改' : '没有已忽略的条目')));
+         activeTab === 'builtin' ? '还没有选择内置库，请在上方下拉框选择' : '没有已忽略的条目')));
     }
   }
 
@@ -1343,7 +1347,7 @@
     if (!panelEl) return;
     panelEl.hidden = false;
     renderPanel();
-    if (!packReady) setHint('未加载内置词库。请点右上角「导入」，选择 portainer-zh-dict.json');
+    if (!packReady) setHint('未加载内置词库。请打开「内置」页签选择，或点「导入」');
   }
 
   function closePanelFn() { if (panelEl) panelEl.hidden = true; }
@@ -1470,9 +1474,13 @@
   function importData(data) {
     const pack = parsePack(data);
     if (pack) {
-      savePack(pack);
-      applyPack(pack);
+      const id = data && typeof data.app === 'string' ? data.app : '';
+      const entry = catalogById(id);
+      const ver = data && typeof data.version === 'string' ? data.version : '';
+      writeLocalPack(id, entry ? entry.title : id, pack, ver, '');
+      showPack(pack, ver, id);
       translateAll();
+      syncPackSelect();
       return Object.keys(DICT).length;
     }
     if (!data || typeof data !== 'object' || Array.isArray(data)) return 0;
@@ -1651,6 +1659,29 @@
     TAB_BTNS.builtin = tabBuiltin;
     TAB_BTNS.ignore = tabIgnore;
 
+    packSelectWrap = h('div', 'ptz-pack');
+    packSelectWrap.hidden = true;
+    packSelectEl = h('select', 'ptz-input', '');
+    packSelectEl.title = '选择本站使用的内置库';
+    packSelectEl.addEventListener('change', function () {
+      const id = packSelectEl.value;
+      if (!id) { syncPackSelect(); return; }
+      const entry = catalogById(id);
+      if (!entry) { syncPackSelect(); return; }
+      const local = readLocalPack();
+      if (local && local.id === id) return;
+      packSelectEl.disabled = true;
+      setHint('正在加载内置库…', 0);
+      refreshPackFile(entry, true, function (ok) {
+        packSelectEl.disabled = false;
+        syncPackSelect();
+        setHint(ok ? ('已使用「' + entry.title + '」') : '内置库下载失败');
+        renderPanel();
+      });
+    });
+    packSelectWrap.appendChild(packSelectEl);
+    syncPackSelect();
+
     const searchWrap = h('div', 'ptz-search');
     searchInputEl = h('input', 'ptz-input', '');
     searchInputEl.type = 'text';
@@ -1764,6 +1795,7 @@
     addRowIgnoreEl.hidden = true;
     panelEl.appendChild(head);
     panelEl.appendChild(tabs);
+    panelEl.appendChild(packSelectWrap);
     panelEl.appendChild(searchWrap);
     panelEl.appendChild(addRowUserEl);
     panelEl.appendChild(addRowIgnoreEl);
@@ -1850,70 +1882,148 @@
   }
 
   let appliedVer = '';
+  let appliedId = '';
+  const STORE_BUILTIN = '__portainerZhBuiltinPack__';
+  const STORE_BUILTIN_OFF = '__portainerZhBuiltinOff__';
+  const PACK_REPO = 'gavinliuisme/Portainer-I18N-zh';
+  const CATALOG_FILE = 'builtin-packs.json';
+  const PACK_VER = '?v=' + encodeURIComponent(VERSION);
+  let CATALOG = [];
+  let packTicket = 0;
 
-  function savePack(pack, ver, sha) {
+  function showPack(pack, ver, id) {
+    applyPack(pack);
+    appliedVer = ver || '';
+    appliedId = id || '';
+  }
+
+  function readLocalPack() {
+    const v = lsGet(STORE_BUILTIN);
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+    const pack = parsePack(v.pack);
+    if (!pack) return null;
+    return {
+      id: typeof v.id === 'string' ? v.id : '',
+      title: typeof v.title === 'string' ? v.title : '',
+      ver: typeof v.ver === 'string' ? v.ver : '',
+      sha: typeof v.sha === 'string' ? v.sha : '',
+      pack: pack
+    };
+  }
+
+  function writeLocalPack(id, title, pack, ver, sha) {
+    lsSet(STORE_BUILTIN, {
+      id: id || '',
+      title: title || '',
+      ver: ver || '',
+      sha: sha || '',
+      pack: { builtin: true, dict: pack.dict, wildcards: pack.wildcards, xpathBuiltin: pack.xpathBuiltin }
+    });
+  }
+
+  function builtinOptOut() {
+    try { return localStorage.getItem(STORE_BUILTIN_OFF) === '1'; } catch (e) { return false; }
+  }
+  function setBuiltinOptOut(on) {
     try {
-      if (typeof GM_setValue === 'function') {
-        pack.builtin = true;
-        pack.scriptVersion = VERSION;
-        pack.contentVersion = ver || '';
-        pack.contentSha = sha || '';
-        GM_setValue('portainerZhPack', pack);
-      }
+      if (on) localStorage.setItem(STORE_BUILTIN_OFF, '1');
+      else localStorage.removeItem(STORE_BUILTIN_OFF);
     } catch (e) { }
   }
 
-  function showPack(pack, ver) {
-    applyPack(pack);
-    appliedVer = ver || '';
+  function parseCatalog(data) {
+    if (!data || typeof data !== 'object' || Array.isArray(data) || !Array.isArray(data.packs)) return [];
+    const out = [];
+    for (let i = 0; i < data.packs.length; i++) {
+      const p = data.packs[i];
+      if (!p || typeof p.id !== 'string' || !p.id || typeof p.file !== 'string' || !p.file) continue;
+      const match = [];
+      if (Array.isArray(p.match)) {
+        for (let j = 0; j < p.match.length; j++) {
+          if (typeof p.match[j] === 'string' && p.match[j]) match.push(p.match[j]);
+        }
+      }
+      out.push({
+        id: p.id,
+        file: p.file,
+        title: typeof p.title === 'string' && p.title ? p.title : p.id,
+        match: match,
+        hash: typeof p.hash === 'string' && /^[0-9a-f]{40}$/i.test(p.hash) ? p.hash : ''
+      });
+    }
+    return out;
   }
 
-  function usePack(pack, ver, sha, force) {
-    if (!pack) return;
-    if (!force && appliedVer && cmpVer(ver || '', appliedVer) <= 0) return;
-    savePack(pack, ver, sha);
-    applyPack(pack);
-    appliedVer = ver || '';
+  function setCatalog(list) {
+    if (list && list.length) CATALOG = list;
+  }
+
+  function catalogById(id) {
+    if (!id) return null;
+    for (let i = 0; i < CATALOG.length; i++) if (CATALOG[i].id === id) return CATALOG[i];
+    return null;
+  }
+
+  function matchCatalogEntry() {
+    const key = siteKey();
+    for (let i = 0; i < CATALOG.length; i++) {
+      const m = CATALOG[i].match;
+      for (let j = 0; j < m.length; j++) if (m[j] === key) return CATALOG[i];
+    }
+    return null;
+  }
+
+  function syncPackSelect() {
+    if (!packSelectEl) return;
+    const local = readLocalPack();
+    const selected = local && local.id ? local.id : '';
+    packSelectEl.textContent = '';
+    const blank = document.createElement('option');
+    blank.value = '';
+    blank.textContent = '未选择';
+    packSelectEl.appendChild(blank);
+    let found = !selected;
+    for (let i = 0; i < CATALOG.length; i++) {
+      const entry = CATALOG[i];
+      const opt = document.createElement('option');
+      opt.value = entry.id;
+      opt.textContent = entry.title;
+      packSelectEl.appendChild(opt);
+      if (entry.id === selected) found = true;
+    }
+    if (selected && !found) {
+      const opt = document.createElement('option');
+      opt.value = selected;
+      opt.textContent = (local && local.title) || selected;
+      packSelectEl.appendChild(opt);
+    }
+    packSelectEl.value = selected;
+  }
+
+  function usePack(pack, sha, entry) {
+    if (!pack || !entry) return;
+    writeLocalPack(entry.id, entry.title, pack, '', sha);
+    showPack(pack, '', entry.id);
     translateAll();
+    syncPackSelect();
+    if (panelEl && !panelEl.hidden) renderPanel();
   }
 
-  const PACK_REPO = 'gavinliuisme/Portainer-I18N-zh';
-  const PACK_FILE = 'portainer-zh-dict.json';
-  const PACK_VER = '?v=' + encodeURIComponent(VERSION);
-  const COMMIT_URL = 'https://api.github.com/repos/' + PACK_REPO + '/commits?path=' + encodeURIComponent(PACK_FILE) + '&sha=main&per_page=1';
-
-  function packUrlsFor(ref) {
+  function packUrlsFor(file, ref) {
     return [
-      'https://quantil.jsdelivr.net/gh/' + PACK_REPO + '@' + ref + '/' + PACK_FILE,
-      'https://fastly.jsdelivr.net/gh/' + PACK_REPO + '@' + ref + '/' + PACK_FILE,
-      'https://gcore.jsdelivr.net/gh/' + PACK_REPO + '@' + ref + '/' + PACK_FILE,
-      'https://ghfast.top/https://raw.githubusercontent.com/' + PACK_REPO + '/' + ref + '/' + PACK_FILE
+      'https://quantil.jsdelivr.net/gh/' + PACK_REPO + '@' + ref + '/' + file,
+      'https://fastly.jsdelivr.net/gh/' + PACK_REPO + '@' + ref + '/' + file,
+      'https://gcore.jsdelivr.net/gh/' + PACK_REPO + '@' + ref + '/' + file,
+      'https://ghfast.top/https://raw.githubusercontent.com/' + PACK_REPO + '/' + ref + '/' + file
     ];
   }
 
-  const PACK_URLS = packUrlsFor('main').map(function (url) { return url + PACK_VER; });
-
-  function cmpVer(a, b) {
-    const pa = String(a || '').match(/\d+/g) || [];
-    const pb = String(b || '').match(/\d+/g) || [];
-    const n = Math.max(pa.length, pb.length);
-    for (let i = 0; i < n; i++) {
-      const da = parseInt(pa[i] || '0', 10);
-      const db = parseInt(pb[i] || '0', 10);
-      if (da !== db) return da > db ? 1 : -1;
-    }
-    return 0;
-  }
-
-  function readResource() {
+  function readCatalogResource() {
     try {
       if (typeof GM_getResourceText !== 'function') return null;
-      const raw = GM_getResourceText('portainerZhPack');
+      const raw = GM_getResourceText('zhPackList');
       if (!raw) return null;
-      const data = JSON.parse(raw);
-      const pack = parsePack(data);
-      if (!pack) return null;
-      return { pack: pack, ver: data && typeof data.version === 'string' ? data.version : '', idx: -1 };
+      return parseCatalog(JSON.parse(raw));
     } catch (e) { return null; }
   }
 
@@ -1942,11 +2052,11 @@
     }
   }
 
-  function fetchCommitSha(done) {
+  function fetchCommitSha(file, done) {
     if (typeof GM_xmlhttpRequest !== 'function') { done(''); return; }
     GM_xmlhttpRequest({
       method: 'GET',
-      url: COMMIT_URL,
+      url: 'https://api.github.com/repos/' + PACK_REPO + '/commits?path=' + encodeURIComponent(file) + '&sha=main&per_page=1',
       headers: { 'Accept': 'application/vnd.github+json' },
       timeout: 15000,
       onload: function (res) {
@@ -1964,33 +2074,77 @@
     });
   }
 
-  function fetchBySha(sha, done) {
-    let settled = false;
-    fetchUrls(packUrlsFor(sha), function (data) {
-      if (settled || !data) return;
-      const pack = parsePack(data);
-      if (!pack) return;
-      settled = true;
-      usePack(pack, typeof data.version === 'string' ? data.version : '', sha, true);
-    }, function () { done(settled); });
-  }
-
-  function fallbackHighest() {
-    let best = null;
-    fetchUrls(PACK_URLS, function (data, idx) {
-      if (!data) return;
-      const pack = parsePack(data);
-      if (!pack) return;
-      const ver = typeof data.version === 'string' ? data.version : '';
-      if (!best || cmpVer(ver, best.ver) > 0 || (cmpVer(ver, best.ver) === 0 && idx < best.idx)) {
-        best = { pack: pack, ver: ver, idx: idx };
-      }
-    }, function () {
-      if (best) usePack(best.pack, best.ver, '', false);
+  function refreshCatalog(done) {
+    fetchCommitSha(CATALOG_FILE, function (sha) {
+      const urls = sha ? packUrlsFor(CATALOG_FILE, sha) : packUrlsFor(CATALOG_FILE, 'main').map(function (url) { return url + PACK_VER; });
+      let got = null;
+      fetchUrls(urls, function (data) {
+        if (got) return;
+        const list = parseCatalog(data);
+        if (list.length) got = list;
+      }, function () {
+        if (got) setCatalog(got);
+        syncPackSelect();
+        if (done) done();
+      });
     });
   }
 
-  function readStored() {
+  function fetchPackAt(entry, ref, sha, ticket, done) {
+    let settled = false;
+    const urls = ref === 'main'
+      ? packUrlsFor(entry.file, 'main').map(function (url) { return url + PACK_VER; })
+      : packUrlsFor(entry.file, ref);
+    fetchUrls(urls, function (data) {
+      if (settled || ticket !== packTicket || !data) return;
+      const pack = parsePack(data);
+      if (!pack) return;
+      settled = true;
+      usePack(pack, sha, entry);
+    }, function () {
+      if (ticket !== packTicket) return;
+      if (done) done(settled);
+    });
+  }
+
+  function fetchPackLatest(entry, ticket, done) {
+    fetchCommitSha(entry.file, function (sha) {
+      if (ticket !== packTicket) return;
+      const local = readLocalPack();
+      if (sha && local && local.id === entry.id && local.sha === sha) {
+        if (done) done(true);
+        return;
+      }
+      if (!sha) {
+        fetchPackAt(entry, 'main', '', ticket, done);
+        return;
+      }
+      fetchPackAt(entry, sha, sha, ticket, function (ok) {
+        if (ticket !== packTicket) return;
+        if (ok) { if (done) done(true); return; }
+        fetchPackAt(entry, 'main', '', ticket, done);
+      });
+    });
+  }
+
+  function refreshPackFile(entry, force, done) {
+    if (!entry) { if (done) done(false); return; }
+    const ticket = ++packTicket;
+    const hash = entry.hash || '';
+    const local = readLocalPack();
+    if (!force && hash && local && local.id === entry.id && local.sha === hash) {
+      if (done) done(true);
+      return;
+    }
+    if (!hash) { fetchPackLatest(entry, ticket, done); return; }
+    fetchPackAt(entry, hash, hash, ticket, function (ok) {
+      if (ticket !== packTicket) return;
+      if (ok) { if (done) done(true); return; }
+      fetchPackLatest(entry, ticket, done);
+    });
+  }
+
+  function readGmPack() {
     try {
       if (typeof GM_getValue !== 'function') return null;
       const stored = GM_getValue('portainerZhPack', null);
@@ -2003,6 +2157,16 @@
         sha: typeof stored.contentSha === 'string' ? stored.contentSha : ''
       };
     } catch (e) { return null; }
+  }
+
+  function adoptGmPack() {
+    const legacy = readGmPack();
+    if (!legacy) return false;
+    writeLocalPack('', '', legacy.pack, legacy.ver, legacy.sha);
+    showPack(legacy.pack, legacy.ver, '');
+    syncPackSelect();
+    translateAll();
+    return true;
   }
 
   const AI_STORE = 'portainerZhAi';
@@ -2270,13 +2434,25 @@
     refreshMenu();
   }
   function joinCurrentSite() {
+    setBuiltinOptOut(false);
     const sites = readSites();
     sites[siteKey()] = Date.now();
     writeSites(sites);
     siteOn = true;
+    const already = featuresStarted;
     startFeatures();
+    if (!already || readLocalPack()) return;
+    const matched = matchCatalogEntry();
+    if (matched) refreshPackFile(matched, true);
+    else refreshCatalog(function () {
+      if (readLocalPack()) return;
+      const again = matchCatalogEntry();
+      if (again) refreshPackFile(again, true);
+      else adoptGmPack();
+    });
   }
   function leaveCurrentSite() {
+    setBuiltinOptOut(true);
     const sites = readSites();
     delete sites[siteKey()];
     writeSites(sites);
@@ -2291,26 +2467,50 @@
     refreshMenu();
   }
   function mountGate() {
+    const listed = readCatalogResource();
+    if (listed && listed.length) setCatalog(listed);
     if (isSiteJoined()) {
       siteOn = true;
       startFeatures();
-    } else {
-      siteOn = false;
-      registerMenu();
+      return;
     }
+    if (!builtinOptOut() && !readLocalPack() && matchCatalogEntry()) {
+      const sites = readSites();
+      sites[siteKey()] = Date.now();
+      writeSites(sites);
+      siteOn = true;
+      startFeatures();
+      return;
+    }
+    siteOn = false;
+    registerMenu();
+    refreshCatalog(function () {
+      if (siteOn || builtinOptOut() || readLocalPack()) return;
+      if (!matchCatalogEntry()) return;
+      const sites = readSites();
+      sites[siteKey()] = Date.now();
+      writeSites(sites);
+      siteOn = true;
+      startFeatures();
+    });
   }
 
   function loadPack() {
-    const resource = readResource();
-    const stored = readStored();
-    if (stored) showPack(stored.pack, stored.ver);
-    else if (resource) showPack(resource.pack, resource.ver);
-    fetchCommitSha(function (remoteSha) {
-      if (!remoteSha) { fallbackHighest(); return; }
-      if (stored && stored.sha && stored.sha === remoteSha) return;
-      fetchBySha(remoteSha, function (ok) {
-        if (!ok) fallbackHighest();
-      });
+    const local = readLocalPack();
+    if (local) showPack(local.pack, local.ver, local.id);
+    refreshCatalog(function () {
+      const current = readLocalPack();
+      const matched = matchCatalogEntry();
+      if (current && current.id && catalogById(current.id)) {
+        refreshPackFile(catalogById(current.id), false);
+        return;
+      }
+      if (current) return;
+      if (matched && !builtinOptOut()) {
+        refreshPackFile(matched, true);
+        return;
+      }
+      adoptGmPack();
     });
   }
 

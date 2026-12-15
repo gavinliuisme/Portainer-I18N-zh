@@ -1,6 +1,5 @@
 {
   "app": "portainer-zh",
-  "version": "3.7.14",
   "builtin": true,
   "userDict": {
     "exact": {

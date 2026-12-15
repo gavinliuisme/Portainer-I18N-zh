@@ -1,3 +1,4 @@
 .cursorrules
 .cursor/rules/github-proxy.mdc
 .cursor/rules/local-only-git.mdc
+.cursor/rules/push-builtin-packs.mdc

@@ -15,13 +15,13 @@ Portainer CE/BE 界面中文汉化：`document-start` 注入 + MutationObserver 
 | 主页 | <https://greasyfork.org/zh-CN/scripts/610268> |
 | 命名空间 | <https://github.com/gavinliuisme/Portainer-I18N-zh> |
 | 许可 | MIT（脚本代码）；词库部分 Apache License 2.0 |
-| 当前版本 | 3.7.14 |
+| 当前版本 | 3.7.15 |
 
 ## 安装
 
 1. 浏览器安装 [Tampermonkey](https://www.tampermonkey.net/) 或 [ScriptCat](https://scriptcat.org/zh-CN) 扩展；
 2. 新建脚本，用 `portainer-zh.user.js` 全部内容整体覆盖默认模板并保存（或在 Greasyfork 主页一键安装）；
-3. 内置词库在 `portainer-zh-dict.json`。顶层 `"builtin": true` 表示这是内置词库，导入时只有带这个字段才会替换内置词库。`userDict.exact` 是精确匹配，`userDict.fuzzy` 是 `{{1}}`、`{{2}}` 模糊匹配，`xpaths` 是内置 XPath 数组。脚本优先从 `quantil.jsdelivr.net` 加载。内网打不开时，先把该 JSON 下载到本机，打开未翻译管理，点「导入」选这个文件，导入一次后记在脚本存储里；
+3. 内置库清单在 `builtin-packs.json`，目前包含 `portainer-zh-dict.json` 和 `tailscale-zh-dict.json`。词库顶层 `"builtin": true` 才是内置库。`userDict.exact` 是精确匹配，`userDict.fuzzy` 是 `{{1}}`、`{{2}}` 模糊匹配，`xpaths` 是内置 XPath 数组。已加入的网站在「内置」页签下拉选择一份，记在该网站的 localStorage。`https://console.tailscale.com` 会自动加入并选用 Tailscale。内网打不开时，先把 JSON 下载到本机，打开未翻译管理，点「导入」选这个文件；
 4. 打开要汉化的网站，在 Tampermonkey 或 ScriptCat 的脚本菜单里点「加入本站」。这个网站（含协议、主机和端口）才会加载词库并汉化，选择记在脚本存储里。未加入时没有右下角按钮，也不翻译、不收集。`9000`、`9443` 同样要先加入。面板头部「移出本站」会取消该站汉化，之后再从菜单「加入本站」启用；
 5. 已加入的网站，右下角是「译」。悬浮按钮设为隐藏时不再显示，可用脚本菜单「打开未翻译管理」打开面板；
 6. 若在 Tampermonkey 或 ScriptCat 的脚本设置里改过"注入时机/运行时机"，请改回"默认（遵循 @run-at）"，否则可能退回 document-end 行为（出现英文闪烁）。
@@ -29,7 +29,7 @@ Portainer CE/BE 界面中文汉化：`document-start` 注入 + MutationObserver 
 ## 功能特性
 
 - **无闪烁翻译**：document-start 注入，MutationObserver 微任务内同步替换，绘制前完成；
-- **内置词库**：3100+ 条整句精确匹配词条（区分大小写、空白折叠），源自 eysp/portainer-ce，放在 `portainer-zh-dict.json`；
+- **内置词库**：按网站选择。清单是 `builtin-packs.json`。Portainer 词库在 `portainer-zh-dict.json`，Tailscale 词库在 `tailscale-zh-dict.json`。写了 `match` 的库会在对应网站自动选用；
 - **正则动态规则**：容器状态（Up/Exited）、相对时间、时长、分页、选择计数、react-select 焦点提示、角色名后缀等；
 - **大小写回退**：LOWER 索引由 `buildLower(DICT)` 运行时派生（歧义键自动剔除），无需手工维护；
 - **未翻译收集与管理面板**：四页签（未翻译 / 自定义 / 内置 / 已忽略），补译即存即用；
@@ -65,7 +65,7 @@ Portainer CE/BE 界面中文汉化：`document-start` 注入 + MutationObserver 
 
 ### 词库扩充（维护者）
 
-- 精确词：往 `portainer-zh-dict.json` 的 `userDict.exact` 里加 `"英文": "中文"`（整句匹配、区分大小写）；模糊规则放 `userDict.fuzzy`，用 `{{1}}`、`{{2}}` 标记各段（同一编号可重复，译文里可以换序）；内置 XPath 放在 `xpaths` 数组。文件顶层保留 `"builtin": true`，否则导入时不会当成内置词库。改完推到 `main` 即可，已安装的脚本会按该文件的最新提交更新，不必为了词库再改脚本版本；
+- 精确词：往对应词库 JSON 的 `userDict.exact` 里加 `"英文": "中文"`（整句匹配、区分大小写）；模糊规则放 `userDict.fuzzy`，用 `{{1}}`、`{{2}}` 标记各段（同一编号可重复，译文里可以换序）；内置 XPath 放在 `xpaths` 数组。文件顶层保留 `"builtin": true`，否则导入时不会当成内置词库。新词库文件要在 `builtin-packs.json` 加一条，有固定网址就写 `match`。改完推到 `main` 即可，已安装的脚本会按该文件的最新提交更新，不必为了词库再改脚本版本；
 - 大小写不敏感回退无需手工维护：`LOWER` 由 `buildLower(DICT)` 运行时自动派生（仅收录小写形态与原文不同的键，大小写碰撞且译文不同的歧义键自动剔除）；
 - 动态文本（带数字/变量）：往 `REGEX_RULES` 里加 `[正则, 函数]`，或在面板"自定义"页签添加模糊词条（只认 `{{1}}`、`{{2}}`）。`*` 和 `?` 是普通字符，整句精确匹配。匹配顺序：用户精确词条、用户模糊规则，然后才是内置精确词条、大小写回退和内置正则。面板导出的 `userDict` 也分成 `exact` 和 `fuzzy`。文本忽略同样只认 `{{n}}`，`*` 只在 XPath 里通配数字。
 
@@ -110,8 +110,10 @@ Portainer CE/BE 界面中文汉化：`document-start` 注入 + MutationObserver 
 | `__portainerZhXPath__` | 用户 XPath 忽略规则 |
 | `__portainerZhShowFab__` | 悬浮按钮显隐偏好（'1' 显示 / '0' 隐藏，默认隐藏） |
 | `__portainerZhCollect__` | 收集开关偏好（'1' 收集 / '0' 暂停） |
+| `__portainerZhBuiltinPack__` | 本站选中的内置库（库 id、词条、版本、提交号） |
+| `__portainerZhBuiltinOff__` | `'1'` 表示本站已移出，不再按适用范围自动加入 |
 
-加入过的网站记在脚本存储 `portainerZhSites`（`GM_setValue`，键为 `协议://主机:端口`），不放在 localStorage。
+加入过的网站记在脚本存储 `portainerZhSites`（`GM_setValue`，键为 `协议://主机:端口`）。内置库选择不写入脚本存储。
 
 ## 许可证（Licensing）
 
@@ -122,6 +124,7 @@ Portainer CE/BE 界面中文汉化：`document-start` 注入 + MutationObserver 
 
 ## 更新日志
 
+- **v3.7.15** 内置库改由 `builtin-packs.json` 列出。已加入的网站在「内置」页签下拉选择，结果记在该网站的 localStorage。`https://console.tailscale.com` 会自动加入并选用 Tailscale。移出本站后不再自动加入，已选词库会留下。词库文件没有版本号，清单里的 `hash` 是该词库所在的 Git 提交。
 - **v3.7.14** 未翻译页左下角可用智谱 `glm-4-flash` 一键翻译。同一站点会先判断一次，之后全部未翻译项用一次 JSON 请求翻译，译文只填入输入框。「一键保存」只保存已填写译文的条目。模糊匹配和文本忽略只认 `{{n}}`。`*`、`?` 在普通文本里按原样精确匹配，只在 XPath（如 `tr[*]`）里通配数字。输入框和文本框的 placeholder、title、aria-label 未命中词库时也会收集，文本框里用户输入的正文不收集。超过 300 字的正文不收集。
 - **v3.7.13** 脚本在所有 http/https 网站注入。未加入的站点不下载词库、不翻译、不收集，也没有右下角按钮；在脚本菜单点「加入本站」后才汉化，并按协议、主机和端口记住。面板「移出本站」可取消。匹配写成 `http://*/*` 和 `https://*/*`，避免脚本猫不认 `*://*/*`。
 - **v3.7.12** 面板和脚本菜单可随时切换英文或译文，选择会记住。
