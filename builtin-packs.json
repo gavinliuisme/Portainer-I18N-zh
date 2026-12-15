@@ -1,0 +1,17 @@
+{
+  "packs": [
+    {
+      "id": "portainer-zh",
+      "file": "portainer-zh-dict.json",
+      "title": "Portainer",
+      "hash": "f93dc9f67f4ef4d7e456e3e067e68f5e4362e0bf"
+    },
+    {
+      "id": "tailscale-zh",
+      "file": "tailscale-zh-dict.json",
+      "title": "Tailscale",
+      "hash": "f93dc9f67f4ef4d7e456e3e067e68f5e4362e0bf",
+      "match": ["https://console.tailscale.com"]
+    }
+  ]
+}
