@@ -1,15 +1,13 @@
 // ==UserScript==
 // @name         Portainer 汉化
 // @namespace    https://github.com/gavinliuisme/Portainer-I18N-zh
-// @version      3.7.12
+// @version      3.7.13
 // @description  Portainer CE/BE 界面中文汉化：内置词库 + 正则动态匹配，未翻译文本可收集补译（自定义词条 / 通配符 / XPath 忽略，本地持久化），document-start 注入、绘制前同步替换，无英文闪烁。
 // @author       bygavin
-// @match        http://*:9000/*
-// @match        https://*:9000/*
-// @match        http://*:9443/*
-// @match        https://*:9443/*
+// @match        http://*/*
+// @match        https://*/*
 // @run-at       document-start
-// @resource     portainerZhPack https://quantil.jsdelivr.net/gh/gavinliuisme/Portainer-I18N-zh@main/portainer-zh-dict.json?v=3.7.12
+// @resource     portainerZhPack https://quantil.jsdelivr.net/gh/gavinliuisme/Portainer-I18N-zh@main/portainer-zh-dict.json?v=3.7.13
 // @connect      api.github.com
 // @connect      quantil.jsdelivr.net
 // @connect      fastly.jsdelivr.net
@@ -39,7 +37,7 @@
 (function () {
   'use strict';
 
-  const VERSION = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '3.7.12';
+  const VERSION = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '3.7.13';
 
   const DICT = {};
   let packReady = false;
@@ -692,7 +690,7 @@
   const YAML_LIST_RE = /^-\s+\S/;
 
   function translateAttr(el, name) {
-    if (!zhOn) return;
+    if (!siteOn || !zhOn) return;
     const v = el.getAttribute(name);
     if (!v || v.length > 300 || !/[A-Za-z]/.test(v)) return;
     if (!el.__ptzAttr) el.__ptzAttr = {};
@@ -705,7 +703,7 @@
   }
 
   function translateText(node) {
-    if (!zhOn) return;
+    if (!siteOn || !zhOn) return;
     const raw = node.nodeValue;
     if (!raw || raw === node.__ptzZh) return;
     const trimmed = raw.trim();
@@ -822,12 +820,13 @@
   }
 
   function translateAll() {
-    if (!zhOn) return;
+    if (!siteOn || !zhOn) return;
     if (XPATH_LIST.length) { XPATH_DIRTY = true; XPATH_TS = 0; }
     try { translateSubtree(document.documentElement); } catch (e) {  }
   }
 
   function boot() {
+    if (!siteOn) return;
     if (!document.documentElement) {
       document.addEventListener('readystatechange', function onRsc() {
         if (!document.documentElement) return;
@@ -843,7 +842,7 @@
     else document.addEventListener('DOMContentLoaded', translateAll, { once: true });
   }
 
-  let panelEl = null, fabEl = null, badgeEl = null, fileInput = null;
+  let panelEl = null, fabEl = null, fabIcoEl = null, badgeEl = null, fileInput = null;
   let listScrollEl = null;
   let searchInputEl = null, cntPendingEl = null, cntUserEl = null, cntBuiltinEl = null, cntIgnoreEl = null;
   let btnSearchIgnore = null;
@@ -856,7 +855,9 @@
   let activeTab = 'pending';
   let hintTimer = 0;
   let fabVisible = false;
-  let menuApi = null, menuIdFab = null, menuIdCollect = null, menuIdZh = null;
+  let siteOn = false;
+  let featuresStarted = false;
+  let menuApi = null, menuIdOpen = null, menuIdJoin = null, menuIdFab = null, menuIdCollect = null, menuIdZh = null;
   let builtinShown = 200, lastQuery = null;
   const TAB_BTNS = {};
 
@@ -881,9 +882,9 @@
     '.ptz-btn[hidden]{display:none!important;}',
     '.ptz-ui[hidden]{display:none!important;}',
     '#ptz-file{display:none!important;position:absolute;left:-9999px;}',
-    '#ptz-panel .ptz-head{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid #2c3342;}',
+    '#ptz-panel .ptz-head{display:flex;align-items:flex-start;justify-content:space-between;padding:10px 14px;border-bottom:1px solid #2c3342;gap:8px;}',
     '#ptz-panel .ptz-title{font-size:14px;font-weight:600;}',
-    '#ptz-panel .ptz-head-btns{display:flex;gap:6px;}',
+    '#ptz-panel .ptz-head-btns{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;}',
     '.ptz-btn{background:#2a3342;color:#dfe3ea;border:1px solid #3a455a;border-radius:6px;padding:4px 10px;',
     'cursor:pointer;font-size:12px;white-space:nowrap;font-family:inherit;}',
     '.ptz-btn:hover{background:#33405a;}',
@@ -1353,7 +1354,9 @@
     try { if (localStorage.getItem(STORE_FAB) === '1') fabVisible = true; } catch (e) { }
   }
   function applyFabVisibility() {
-    if (fabEl) fabEl.style.display = (fabVisible || !packReady) ? '' : 'none';
+    if (!fabEl) return;
+    if (!siteOn) { fabEl.style.display = 'none'; return; }
+    fabEl.style.display = (fabVisible || !packReady) ? '' : 'none';
   }
   function setFabVisible(v) {
     fabVisible = !!v;
@@ -1400,11 +1403,23 @@
     if (typeof GM !== 'undefined' && GM && typeof GM.registerMenuCommand === 'function') return GM.registerMenuCommand.bind(GM);
     return null;
   }
+  function dropMenu(id) {
+    if (id == null || typeof GM_unregisterMenuCommand !== 'function') return;
+    try { GM_unregisterMenuCommand(id); } catch (e) { }
+  }
   function refreshMenu() {
-    if (!menuApi || typeof GM_unregisterMenuCommand !== 'function') return;
-    if (menuIdFab != null) { try { GM_unregisterMenuCommand(menuIdFab); } catch (e) { } menuIdFab = null; }
-    if (menuIdCollect != null) { try { GM_unregisterMenuCommand(menuIdCollect); } catch (e) { } menuIdCollect = null; }
-    if (menuIdZh != null) { try { GM_unregisterMenuCommand(menuIdZh); } catch (e) { } menuIdZh = null; }
+    if (!menuApi) menuApi = detectMenuApi();
+    if (!menuApi) return;
+    dropMenu(menuIdOpen); menuIdOpen = null;
+    dropMenu(menuIdJoin); menuIdJoin = null;
+    dropMenu(menuIdFab); menuIdFab = null;
+    dropMenu(menuIdCollect); menuIdCollect = null;
+    dropMenu(menuIdZh); menuIdZh = null;
+    if (!siteOn) {
+      try { menuIdJoin = menuApi('加入本站', function () { joinCurrentSite(); }); } catch (e) { menuIdJoin = null; }
+      return;
+    }
+    try { menuIdOpen = menuApi('打开未翻译管理', function () { openPanelFn(); }); } catch (e) { menuIdOpen = null; }
     try {
       menuIdFab = menuApi(fabVisible ? '隐藏右下角悬浮按钮' : '显示右下角悬浮按钮', function () { setFabVisible(!fabVisible); });
     } catch (e) { menuIdFab = null; }
@@ -1417,8 +1432,6 @@
   }
   function registerMenu() {
     menuApi = detectMenuApi();
-    if (!menuApi) return;
-    try { menuApi('打开未翻译管理', function () { openPanelFn(); }); } catch (e) { }
     refreshMenu();
   }
 
@@ -1519,8 +1532,15 @@
     return n;
   }
 
-  function ensureUI() {
-    if (panelEl || !document.body) return;
+  function syncFabFace() {
+    if (!fabEl || !fabIcoEl) return;
+    fabIcoEl.textContent = '译';
+    fabEl.title = 'Portainer 汉化 · 未翻译管理';
+    applyFabVisibility();
+  }
+
+  function ensureFab() {
+    if (fabEl || !document.body) return;
     let style = document.getElementById('ptz-style');
     if (!style) {
       style = document.createElement('style');
@@ -1528,16 +1548,27 @@
       style.textContent = UI_CSS;
       (document.head || document.documentElement).appendChild(style);
     }
-
     const fab = h('div', 'ptz-ui', '');
     fabEl = fab;
     fab.id = 'ptz-fab';
-    fab.title = 'Portainer 汉化 · 未翻译管理';
-    fab.appendChild(h('span', 'ptz-fab-ico', '译'));
+    fabIcoEl = h('span', 'ptz-fab-ico', '');
+    fab.appendChild(fabIcoEl);
     badgeEl = h('span', 'ptz-badge', '0');
     badgeEl.hidden = true;
     fab.appendChild(badgeEl);
-    fab.addEventListener('click', function () { if (panelEl.hidden) openPanelFn(); else closePanelFn(); });
+    fab.addEventListener('click', function () {
+      if (!siteOn) return;
+      if (!panelEl || panelEl.hidden) openPanelFn();
+      else closePanelFn();
+    });
+    document.body.appendChild(fab);
+    syncFabFace();
+  }
+
+  function ensureUI() {
+    if (!document.body) return;
+    ensureFab();
+    if (panelEl) return;
 
     panelEl = h('div', 'ptz-ui', '');
     panelEl.id = 'ptz-panel';
@@ -1548,6 +1579,7 @@
     const headBtns = h('div', 'ptz-head-btns');
     const btnExport = h('button', 'ptz-btn', '导出');
     const btnImport = h('button', 'ptz-btn', '导入');
+    const btnLeave = h('button', 'ptz-btn', '移出本站');
     const btnClose = h('button', 'ptz-btn', '×');
     btnCollectEl = h('button', 'ptz-btn', '');
     btnCollectEl.addEventListener('click', function () { setCollect(!collectOn); });
@@ -1558,12 +1590,18 @@
     btnFabEl = h('button', 'ptz-btn', '');
     btnFabEl.addEventListener('click', function () { setFabVisible(!fabVisible); });
     syncFabBtn();
+    btnLeave.title = '此网站不再汉化。译文恢复英文，之后从脚本菜单「加入本站」再启用';
+    btnLeave.addEventListener('click', function () {
+      if (!window.confirm('移出当前网站？页面上的译文会恢复成英文。')) return;
+      leaveCurrentSite();
+    });
     btnExport.addEventListener('click', exportData);
     btnImport.addEventListener('click', function () { fileInput.click(); });
     btnClose.addEventListener('click', closePanelFn);
     headBtns.appendChild(btnZhEl);
     headBtns.appendChild(btnCollectEl);
     headBtns.appendChild(btnFabEl);
+    headBtns.appendChild(btnLeave);
     headBtns.appendChild(btnExport);
     headBtns.appendChild(btnImport);
     headBtns.appendChild(btnClose);
@@ -1713,7 +1751,6 @@
     panelEl.appendChild(foot);
     panelEl.appendChild(fileInput);
 
-    document.body.appendChild(fab);
     document.body.appendChild(panelEl);
 
     document.addEventListener('keydown', function (e) {
@@ -1945,6 +1982,71 @@
     } catch (e) { return null; }
   }
 
+  const STORE_SITES = 'portainerZhSites';
+
+  function siteKey() {
+    return location.protocol + '//' + location.host;
+  }
+  function readSites() {
+    try {
+      if (typeof GM_getValue !== 'function') return {};
+      const v = GM_getValue(STORE_SITES, {});
+      if (!v || typeof v !== 'object' || Array.isArray(v)) return {};
+      return v;
+    } catch (e) { return {}; }
+  }
+  function writeSites(sites) {
+    try { if (typeof GM_setValue === 'function') GM_setValue(STORE_SITES, sites); } catch (e) { }
+  }
+  function isSiteJoined() {
+    return !!readSites()[siteKey()];
+  }
+  function startFeatures() {
+    if (!featuresStarted) {
+      featuresStarted = true;
+      loadPack();
+      loadStores();
+      loadFabPref();
+      loadCollectPref();
+      loadZhPref();
+      ensureUI();
+      registerMenu();
+    }
+    boot();
+    syncFabFace();
+    refreshMenu();
+  }
+  function joinCurrentSite() {
+    const sites = readSites();
+    sites[siteKey()] = Date.now();
+    writeSites(sites);
+    siteOn = true;
+    startFeatures();
+  }
+  function leaveCurrentSite() {
+    const sites = readSites();
+    delete sites[siteKey()];
+    writeSites(sites);
+    siteOn = false;
+    if (observed) {
+      try { observer.disconnect(); } catch (e) { }
+      observed = false;
+    }
+    try { restoreEnglish(document.documentElement); } catch (e) { }
+    closePanelFn();
+    syncFabFace();
+    refreshMenu();
+  }
+  function mountGate() {
+    if (isSiteJoined()) {
+      siteOn = true;
+      startFeatures();
+    } else {
+      siteOn = false;
+      registerMenu();
+    }
+  }
+
   function loadPack() {
     const resource = readResource();
     const stored = readStored();
@@ -1959,15 +2061,12 @@
     });
   }
 
-  loadPack();
-  loadStores();
-  loadFabPref();
-  loadCollectPref();
-  loadZhPref();
-  boot();
-  ensureUI();
-  registerMenu();
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ensureUI, { once: true });
+  mountGate();
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function () {
+      if (siteOn) ensureUI();
+    }, { once: true });
+  }
 
   const HOOK_WIN = (typeof unsafeWindow !== 'undefined' && unsafeWindow) ? unsafeWindow : window;
   try {

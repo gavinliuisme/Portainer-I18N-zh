@@ -15,15 +15,15 @@ Portainer CE/BE 界面中文汉化：`document-start` 注入 + MutationObserver 
 | 主页 | <https://greasyfork.org/zh-CN/scripts/610268> |
 | 命名空间 | <https://github.com/gavinliuisme/Portainer-I18N-zh> |
 | 许可 | MIT（脚本代码）；词库部分 Apache License 2.0 |
-| 当前版本 | 3.7.12 |
+| 当前版本 | 3.7.13 |
 
 ## 安装
 
 1. 浏览器安装 [Tampermonkey](https://www.tampermonkey.net/) 或 [ScriptCat](https://scriptcat.org/zh-CN) 扩展；
 2. 新建脚本，用 `portainer-zh.user.js` 全部内容整体覆盖默认模板并保存（或在 Greasyfork 主页一键安装）；
 3. 内置词库在 `portainer-zh-dict.json`。顶层 `"builtin": true` 表示这是内置词库，导入时只有带这个字段才会替换内置词库。`userDict.exact` 是精确匹配，`userDict.fuzzy` 是 `{{1}}`、`{{2}}` 模糊匹配，`xpaths` 是内置 XPath 数组。脚本优先从 `quantil.jsdelivr.net` 加载。内网打不开时，先把该 JSON 下载到本机，打开未翻译管理，点「导入」选这个文件，导入一次后记在脚本存储里；
-4. 打开 Portainer（如 `https://IP:9443`），`Ctrl+F5` 强刷一次；
-5. 反向代理 / 自定义域名：在元数据块内加一行，例如 `// @match https://portainer.example.com/*`；
+4. 打开要汉化的网站，在 Tampermonkey 或 ScriptCat 的脚本菜单里点「加入本站」。这个网站（含协议、主机和端口）才会加载词库并汉化，选择记在脚本存储里。未加入时没有右下角按钮，也不翻译、不收集。`9000`、`9443` 同样要先加入。面板头部「移出本站」会取消该站汉化，之后再从菜单「加入本站」启用；
+5. 已加入的网站，右下角是「译」。悬浮按钮设为隐藏时不再显示，可用脚本菜单「打开未翻译管理」打开面板；
 6. 若在 Tampermonkey 或 ScriptCat 的脚本设置里改过"注入时机/运行时机"，请改回"默认（遵循 @run-at）"，否则可能退回 document-end 行为（出现英文闪烁）。
 
 ## 功能特性
@@ -111,6 +111,8 @@ Portainer CE/BE 界面中文汉化：`document-start` 注入 + MutationObserver 
 | `__portainerZhShowFab__` | 悬浮按钮显隐偏好（'1' 显示 / '0' 隐藏，默认隐藏） |
 | `__portainerZhCollect__` | 收集开关偏好（'1' 收集 / '0' 暂停） |
 
+加入过的网站记在脚本存储 `portainerZhSites`（`GM_setValue`，键为 `协议://主机:端口`），不放在 localStorage。
+
 ## 许可证（Licensing）
 
 - **脚本代码**（portainer-zh.user.js 中的脚本逻辑、UI、管理面板等本项目自行编写的部分）：MIT 许可，全文见 [LICENSE](LICENSE)；
@@ -120,6 +122,7 @@ Portainer CE/BE 界面中文汉化：`document-start` 注入 + MutationObserver 
 
 ## 更新日志
 
+- **v3.7.13** 脚本在所有 http/https 网站注入。未加入的站点不下载词库、不翻译、不收集，也没有右下角按钮；在脚本菜单点「加入本站」后才汉化，并按协议、主机和端口记住。面板「移出本站」可取消。匹配写成 `http://*/*` 和 `https://*/*`，避免脚本猫不认 `*://*/*`。
 - **v3.7.12** 面板和脚本菜单可随时切换英文或译文，选择会记住。
 - **v3.7.11** XPath「定位」高亮当前可见的全部命中元素。
 - **v3.7.10** 词库新旧改看 GitHub 上 `portainer-zh-dict.json` 的最新提交。只更新词库、不改脚本也会在下次打开页面时拉到新文件。查不到提交记录时，仍从多个地址里选 `version` 最高的一份。
