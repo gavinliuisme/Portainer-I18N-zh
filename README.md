@@ -15,7 +15,7 @@ Portainer CE/BE 界面中文汉化：`document-start` 注入 + MutationObserver 
 | 主页 | <https://greasyfork.org/zh-CN/scripts/610268> |
 | 命名空间 | <https://github.com/gavinliuisme/Portainer-I18N-zh> |
 | 许可 | MIT（脚本代码）；词库部分 Apache License 2.0 |
-| 当前版本 | 3.7.15 |
+| 当前版本 | 3.7.16 |
 
 ## 安装
 
@@ -124,6 +124,7 @@ Portainer CE/BE 界面中文汉化：`document-start` 注入 + MutationObserver 
 
 ## 更新日志
 
+- **v3.7.16** 正文、属性、收集、自定义添加和忽略的长度上限改为 500 字。
 - **v3.7.15** 内置库改由 `builtin-packs.json` 列出。已加入的网站在「内置」页签下拉选择，结果记在该网站的 localStorage。`https://console.tailscale.com` 会自动加入并选用 Tailscale。移出本站后不再自动加入，已选词库会留下。词库文件没有版本号，清单里的 `hash` 是该词库所在的 Git 提交。
 - **v3.7.14** 未翻译页左下角可用智谱 `glm-4-flash` 一键翻译。同一站点会先判断一次，之后全部未翻译项用一次 JSON 请求翻译，译文只填入输入框。「一键保存」只保存已填写译文的条目。模糊匹配和文本忽略只认 `{{n}}`。`*`、`?` 在普通文本里按原样精确匹配，只在 XPath（如 `tr[*]`）里通配数字。输入框和文本框的 placeholder、title、aria-label 未命中词库时也会收集，文本框里用户输入的正文不收集。超过 300 字的正文不收集。
 - **v3.7.13** 脚本在所有 http/https 网站注入。未加入的站点不下载词库、不翻译、不收集，也没有右下角按钮；在脚本菜单点「加入本站」后才汉化，并按协议、主机和端口记住。面板「移出本站」可取消。匹配写成 `http://*/*` 和 `https://*/*`，避免脚本猫不认 `*://*/*`。

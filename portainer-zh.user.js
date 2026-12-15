@@ -1,13 +1,13 @@
 // ==UserScript==
 // @name         Portainer 汉化
 // @namespace    https://github.com/gavinliuisme/Portainer-I18N-zh
-// @version      3.7.15
+// @version      3.7.16
 // @description  已加入网站的界面汉化：内置词库按网站选择，未翻译文本可收集补译。document-start 注入、绘制前同步替换。
 // @author       bygavin
 // @match        http://*/*
 // @match        https://*/*
 // @run-at       document-start
-// @resource     zhPackList https://quantil.jsdelivr.net/gh/gavinliuisme/Portainer-I18N-zh@main/builtin-packs.json?v=3.7.15
+// @resource     zhPackList https://quantil.jsdelivr.net/gh/gavinliuisme/Portainer-I18N-zh@main/builtin-packs.json?v=3.7.16
 // @connect      api.github.com
 // @connect      quantil.jsdelivr.net
 // @connect      fastly.jsdelivr.net
@@ -38,7 +38,7 @@
 (function () {
   'use strict';
 
-  const VERSION = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '3.7.15';
+  const VERSION = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '3.7.16';
 
   const DICT = {};
   let packReady = false;
@@ -142,7 +142,7 @@
 
   function lookup(raw) {
     const key = norm(raw);
-    if (!key || key.length > 300 || !/[A-Za-z]/.test(key)) return null;
+    if (!key || key.length > 500 || !/[A-Za-z]/.test(key)) return null;
     if (USER_DICT.size) {
       const u = USER_DICT.get(key);
       if (u) return u;
@@ -320,7 +320,7 @@
 
   const MACHINE_RE = /[0-9a-f]{16,}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
   function shouldCollect(s) {
-    if (s.length < 2 || s.length > 300) return false;
+    if (s.length < 2 || s.length > 500) return false;
     if (hasZh(s)) return false;
     if (/\d$/.test(s)) return false;
     if (MACHINE_RE.test(s)) return false;
@@ -363,7 +363,7 @@
   function addUserTranslation(en, zh, nosave) {
     const k = norm(String(en == null ? '' : en));
     const v = String(zh == null ? '' : zh).trim();
-    if (!k || !v || k === v || !/[A-Za-z]/.test(k) || k.length > 300 || v.length > 300) return false;
+    if (!k || !v || k === v || !/[A-Za-z]/.test(k) || k.length > 500 || v.length > 500) return false;
     USER_DICT.delete(k);
     USER_DICT.set(k, v);
     rebuildWild();
@@ -410,7 +410,7 @@
 
   function addIgnorePattern(pat) {
     const k = norm(String(pat == null ? '' : pat));
-    if (!k || k.length > 300) return false;
+    if (!k || k.length > 500) return false;
     IGNORED.set(k, Date.now());
     rebuildWild();
     purgePendingByWildIgn();
@@ -680,7 +680,7 @@
   function translateAttr(el, name) {
     if (!siteOn || !zhOn) return;
     const v = el.getAttribute(name);
-    if (!v || v.length > 300 || !/[A-Za-z]/.test(v)) return;
+    if (!v || v.length > 500 || !/[A-Za-z]/.test(v)) return;
     if (!el.__ptzAttr) el.__ptzAttr = {};
     if (el.__ptzAttr[name] && el.__ptzAttr[name].zh === v) return;
     const t = lookup(v);
@@ -698,7 +698,7 @@
     const raw = node.nodeValue;
     if (!raw || raw === node.__ptzZh) return;
     const trimmed = raw.trim();
-    if (!trimmed || trimmed.length > 300 || !/[A-Za-z]/.test(trimmed)) return;
+    if (!trimmed || trimmed.length > 500 || !/[A-Za-z]/.test(trimmed)) return;
     if (YAML_SHAPE_RE.test(trimmed) || YAML_LIST_RE.test(trimmed)) return;
     const t = lookup(raw);
     if (!t) { collectPending(raw, node.parentElement); return; }
@@ -2319,7 +2319,7 @@
       if (typeof zh !== 'string') continue;
       zh = zh.trim();
       if (!zh || zh === en) continue;
-      AI_DRAFT.set(en, zh.slice(0, 300));
+      AI_DRAFT.set(en, zh.slice(0, 500));
       n++;
     }
     return n;
