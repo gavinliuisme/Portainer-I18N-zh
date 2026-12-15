@@ -1,13 +1,13 @@
 // ==UserScript==
-// @name         Portainer 汉化
-// @namespace    https://github.com/gavinliuisme/Portainer-I18N-zh
-// @version      3.7.16
+// @name         网页汉化
+// @namespace    https://github.com/gavinliuisme/Web-I18N-zh
+// @version      1.0.1
 // @description  已加入网站的界面汉化：内置词库按网站选择，未翻译文本可收集补译。document-start 注入、绘制前同步替换。
 // @author       bygavin
 // @match        http://*/*
 // @match        https://*/*
 // @run-at       document-start
-// @resource     zhPackList https://quantil.jsdelivr.net/gh/gavinliuisme/Portainer-I18N-zh@main/builtin-packs.json?v=3.7.16
+// @resource     zhPackList https://quantil.jsdelivr.net/gh/gavinliuisme/Web-I18N-zh@main/builtin-packs.json?v=1.0.1
 // @connect      api.github.com
 // @connect      quantil.jsdelivr.net
 // @connect      fastly.jsdelivr.net
@@ -38,7 +38,7 @@
 (function () {
   'use strict';
 
-  const VERSION = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '3.7.16';
+  const VERSION = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '1.0.1';
 
   const DICT = {};
   let packReady = false;
@@ -170,12 +170,12 @@
     return res;
   }
 
-  const STORE_USER = '__portainerZhUserDict__';
-  const STORE_PENDING = '__portainerZhPending__';
-  const STORE_IGNORE = '__portainerZhIgnore__';
-  const STORE_FAB = '__portainerZhShowFab__';
-  const STORE_COLLECT = '__portainerZhCollect__';
-  const STORE_ZH = '__portainerZhShowZh__';
+  const STORE_USER = '__webZhUserDict__';
+  const STORE_PENDING = '__webZhPending__';
+  const STORE_IGNORE = '__webZhIgnore__';
+  const STORE_FAB = '__webZhShowFab__';
+  const STORE_COLLECT = '__webZhCollect__';
+  const STORE_ZH = '__webZhShowZh__';
   const PENDING_MAX = 800;
   const IGNORE_MAX = 2000;
   const USER_DICT = new Map();
@@ -427,7 +427,7 @@
     return true;
   }
 
-  const STORE_XPATH = '__portainerZhXPath__';
+  const STORE_XPATH = '__webZhXPath__';
   const XPATH_MAX = 200;
   const XPATH_IGN = new Map();
   const XPATH_LIST = [];
@@ -838,7 +838,7 @@
 
   let panelEl = null, fabEl = null, fabIcoEl = null, badgeEl = null, fileInput = null;
   let listScrollEl = null;
-  let searchInputEl = null, packSelectEl = null, packSelectWrap = null, cntPendingEl = null, cntUserEl = null, cntBuiltinEl = null, cntIgnoreEl = null;
+  let searchInputEl = null, packSelectEl = null, packFaceEl = null, packMenuEl = null, packSelectWrap = null, cntPendingEl = null, cntUserEl = null, cntBuiltinEl = null, cntIgnoreEl = null;
   let btnSearchIgnore = null;
   let addRowUserEl = null, addRowIgnoreEl = null, addEnInputEl = null, addZhInputEl = null, addPatInputEl = null;
   let btnClearPendingEl = null, btnIgnoreAllEl = null, btnClearIgnoreEl = null, btnClearDictEl = null;
@@ -891,9 +891,17 @@
     '#ptz-panel .ptz-tabs{display:flex;border-bottom:1px solid #2c3342;}',
     '#ptz-panel .ptz-tabs button{flex:1;background:none;border:none;color:#9aa3b2;padding:9px 0;cursor:pointer;font-size:13px;font-family:inherit;text-align:center;}',
     '#ptz-panel .ptz-tabs button.active{color:#fff;border-bottom:2px solid #2f7ce1;}',
-    '#ptz-panel .ptz-pack{padding:8px 14px 0;}',
+    '#ptz-panel .ptz-pack{position:relative;padding:8px 14px 0;}',
     '#ptz-panel .ptz-pack[hidden]{display:none!important;}',
-    '#ptz-panel .ptz-pack select{width:100%;box-sizing:border-box;}',
+    '#ptz-panel .ptz-pack-btn{display:flex;align-items:center;justify-content:space-between;width:100%;box-sizing:border-box;background:#20262f;border:1px solid #333c4d;border-radius:6px;color:#e8e8e8;padding:5px 8px;font-size:13px;cursor:pointer;font-family:inherit;text-align:left;}',
+    '#ptz-panel .ptz-pack-btn:disabled{opacity:.55;cursor:default;}',
+    '#ptz-panel .ptz-pack-caret{width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid #9aa3b2;flex:0 0 auto;}',
+    '#ptz-panel .ptz-pack-menu{position:absolute;left:14px;right:14px;top:100%;z-index:5;margin-top:4px;background:#171b24;border:1px solid #3a455a;border-radius:6px;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.45);}',
+    '#ptz-panel .ptz-pack-menu[hidden]{display:none!important;}',
+    '#ptz-panel .ptz-pack-menu button{display:block;width:100%;box-sizing:border-box;background:transparent;border:none;color:#dfe3ea;padding:7px 10px;font-size:13px;cursor:pointer;font-family:inherit;text-align:left;}',
+    '#ptz-panel .ptz-pack-menu button:hover{background:#2a3342;}',
+    '#ptz-panel .ptz-pack-menu button.ptz-on{background:#2f7ce1;color:#fff;}',
+    '#ptz-panel .ptz-pack-menu button.ptz-on:hover{background:#245bb3;}',
     '#ptz-panel .ptz-search{display:flex;gap:6px;align-items:center;padding:8px 14px;border-bottom:1px solid #232936;}',
     '#ptz-panel .ptz-search .ptz-input{flex:1;min-width:0;box-sizing:border-box;}',
     '.ptz-input{flex:1;background:#20262f;border:1px solid #333c4d;border-radius:6px;color:#e8e8e8;',
@@ -1274,6 +1282,7 @@
     if (btnAiConfigEl) btnAiConfigEl.hidden = activeTab !== 'pending';
     if (aiConfigRowEl && activeTab !== 'pending') aiConfigRowEl.hidden = true;
     if (packSelectWrap) packSelectWrap.hidden = activeTab !== 'builtin';
+    if (packMenuEl && activeTab !== 'builtin') packMenuEl.hidden = true;
     listEl.textContent = '';
     let entries;
     if (activeTab === 'pending') {
@@ -1447,7 +1456,7 @@
 
   function exportData() {
     const payload = {
-      app: 'portainer-zh', version: VERSION, exportedAt: new Date().toISOString(),
+      app: 'web-zh', version: VERSION, exportedAt: new Date().toISOString(),
       userDict: (function () {
         const exact = {}, fuzzy = {};
         USER_DICT.forEach(function (v, k) { if (wildHas(k)) fuzzy[k] = v; else exact[k] = v; });
@@ -1461,13 +1470,13 @@
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = 'portainer-zh-user-dict.json';
+      a.download = 'web-zh-user-dict.json';
       a.className = 'ptz-ui';
       document.body.appendChild(a);
       a.click();
       a.remove();
       setTimeout(function () { URL.revokeObjectURL(a.href); }, 3000);
-      setHint('已导出 portainer-zh-user-dict.json');
+      setHint('已导出 web-zh-user-dict.json');
     } catch (e) { setHint('导出失败：' + e.message); }
   }
 
@@ -1549,7 +1558,7 @@
   function syncFabFace() {
     if (!fabEl || !fabIcoEl) return;
     fabIcoEl.textContent = '译';
-    fabEl.title = 'Portainer 汉化 · 未翻译管理';
+    fabEl.title = '网页汉化 · 未翻译管理';
     applyFabVisibility();
   }
 
@@ -1661,25 +1670,20 @@
 
     packSelectWrap = h('div', 'ptz-pack');
     packSelectWrap.hidden = true;
-    packSelectEl = h('select', 'ptz-input', '');
+    packSelectEl = h('button', 'ptz-pack-btn', '');
+    packSelectEl.type = 'button';
     packSelectEl.title = '选择本站使用的内置库';
-    packSelectEl.addEventListener('change', function () {
-      const id = packSelectEl.value;
-      if (!id) { syncPackSelect(); return; }
-      const entry = catalogById(id);
-      if (!entry) { syncPackSelect(); return; }
-      const local = readLocalPack();
-      if (local && local.id === id) return;
-      packSelectEl.disabled = true;
-      setHint('正在加载内置库…', 0);
-      refreshPackFile(entry, true, function (ok) {
-        packSelectEl.disabled = false;
-        syncPackSelect();
-        setHint(ok ? ('已使用「' + entry.title + '」') : '内置库下载失败');
-        renderPanel();
-      });
+    packFaceEl = h('span', '', '未选择');
+    packSelectEl.appendChild(packFaceEl);
+    packSelectEl.appendChild(h('span', 'ptz-pack-caret', ''));
+    packMenuEl = h('div', 'ptz-pack-menu', '');
+    packMenuEl.hidden = true;
+    packSelectEl.addEventListener('click', function () {
+      if (packSelectEl.disabled) return;
+      packMenuEl.hidden = !packMenuEl.hidden;
     });
     packSelectWrap.appendChild(packSelectEl);
+    packSelectWrap.appendChild(packMenuEl);
     syncPackSelect();
 
     const searchWrap = h('div', 'ptz-search');
@@ -1812,6 +1816,7 @@
       if (e.key === 'Escape' && panelEl && !panelEl.hidden) closePanelFn();
     });
     document.addEventListener('mousedown', function (e) {
+      if (packMenuEl && !packMenuEl.hidden && packSelectWrap && !packSelectWrap.contains(e.target)) packMenuEl.hidden = true;
       if (!panelEl || panelEl.hidden) return;
       if (!fabVisible) return;
       const t = e.target;
@@ -1883,9 +1888,9 @@
 
   let appliedVer = '';
   let appliedId = '';
-  const STORE_BUILTIN = '__portainerZhBuiltinPack__';
-  const STORE_BUILTIN_OFF = '__portainerZhBuiltinOff__';
-  const PACK_REPO = 'gavinliuisme/Portainer-I18N-zh';
+  const STORE_BUILTIN = '__webZhBuiltinPack__';
+  const STORE_BUILTIN_OFF = '__webZhBuiltinOff__';
+  const PACK_REPO = 'gavinliuisme/Web-I18N-zh';
   const CATALOG_FILE = 'builtin-packs.json';
   const PACK_VER = '?v=' + encodeURIComponent(VERSION);
   let CATALOG = [];
@@ -1973,31 +1978,47 @@
     return null;
   }
 
+  function choosePack(id) {
+    if (packMenuEl) packMenuEl.hidden = true;
+    if (!id) { syncPackSelect(); return; }
+    const entry = catalogById(id);
+    if (!entry) { syncPackSelect(); return; }
+    const local = readLocalPack();
+    if (local && local.id === id) return;
+    packSelectEl.disabled = true;
+    setHint('正在加载内置库…', 0);
+    refreshPackFile(entry, true, function (ok) {
+      packSelectEl.disabled = false;
+      syncPackSelect();
+      setHint(ok ? ('已使用「' + entry.title + '」') : '内置库下载失败');
+      renderPanel();
+    });
+  }
+
   function syncPackSelect() {
-    if (!packSelectEl) return;
+    if (!packMenuEl || !packFaceEl) return;
     const local = readLocalPack();
     const selected = local && local.id ? local.id : '';
-    packSelectEl.textContent = '';
-    const blank = document.createElement('option');
-    blank.value = '';
-    blank.textContent = '未选择';
-    packSelectEl.appendChild(blank);
+    const items = [{ id: '', title: '未选择' }];
     let found = !selected;
+    let face = '未选择';
     for (let i = 0; i < CATALOG.length; i++) {
-      const entry = CATALOG[i];
-      const opt = document.createElement('option');
-      opt.value = entry.id;
-      opt.textContent = entry.title;
-      packSelectEl.appendChild(opt);
-      if (entry.id === selected) found = true;
+      items.push({ id: CATALOG[i].id, title: CATALOG[i].title });
+      if (CATALOG[i].id === selected) { found = true; face = CATALOG[i].title; }
     }
     if (selected && !found) {
-      const opt = document.createElement('option');
-      opt.value = selected;
-      opt.textContent = (local && local.title) || selected;
-      packSelectEl.appendChild(opt);
+      face = (local && local.title) || selected;
+      items.push({ id: selected, title: face });
     }
-    packSelectEl.value = selected;
+    packFaceEl.textContent = face;
+    packMenuEl.textContent = '';
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
+      const btn = h('button', item.id === selected ? 'ptz-on' : '', item.title);
+      btn.type = 'button';
+      btn.addEventListener('click', function () { choosePack(item.id); });
+      packMenuEl.appendChild(btn);
+    }
   }
 
   function usePack(pack, sha, entry) {
@@ -2144,32 +2165,7 @@
     });
   }
 
-  function readGmPack() {
-    try {
-      if (typeof GM_getValue !== 'function') return null;
-      const stored = GM_getValue('portainerZhPack', null);
-      if (!stored) return null;
-      const pack = parsePack(stored);
-      if (!pack) return null;
-      return {
-        pack: pack,
-        ver: typeof stored.contentVersion === 'string' ? stored.contentVersion : '',
-        sha: typeof stored.contentSha === 'string' ? stored.contentSha : ''
-      };
-    } catch (e) { return null; }
-  }
-
-  function adoptGmPack() {
-    const legacy = readGmPack();
-    if (!legacy) return false;
-    writeLocalPack('', '', legacy.pack, legacy.ver, legacy.sha);
-    showPack(legacy.pack, legacy.ver, '');
-    syncPackSelect();
-    translateAll();
-    return true;
-  }
-
-  const AI_STORE = 'portainerZhAi';
+  const AI_STORE = 'webZhAi';
   const AI_DEFAULT_BASE = 'https://open.bigmodel.cn/api/paas/v4';
   const AI_DEFAULT_MODEL = 'glm-4-flash';
   const AI_DRAFT = new Map();
@@ -2399,7 +2395,7 @@
     });
   }
 
-  const STORE_SITES = 'portainerZhSites';
+  const STORE_SITES = 'webZhSites';
 
   function siteKey() {
     return location.protocol + '//' + location.host;
@@ -2448,7 +2444,6 @@
       if (readLocalPack()) return;
       const again = matchCatalogEntry();
       if (again) refreshPackFile(again, true);
-      else adoptGmPack();
     });
   }
   function leaveCurrentSite() {
@@ -2506,11 +2501,7 @@
         return;
       }
       if (current) return;
-      if (matched && !builtinOptOut()) {
-        refreshPackFile(matched, true);
-        return;
-      }
-      adoptGmPack();
+      if (matched && !builtinOptOut()) refreshPackFile(matched, true);
     });
   }
 
@@ -2523,7 +2514,7 @@
 
   const HOOK_WIN = (typeof unsafeWindow !== 'undefined' && unsafeWindow) ? unsafeWindow : window;
   try {
-    HOOK_WIN.__portainerZh = {
+    HOOK_WIN.__webZh = {
       version: VERSION,
       get dictSize() { return Object.keys(DICT).length; },
       userDictSize: function () { return USER_DICT.size; },
