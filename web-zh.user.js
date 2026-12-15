@@ -1,13 +1,13 @@
 // ==UserScript==
 // @name         网页汉化
 // @namespace    https://github.com/gavinliuisme/Web-I18N-zh
-// @version      1.0.1
+// @version      1.0.2
 // @description  已加入网站的界面汉化：内置词库按网站选择，未翻译文本可收集补译。document-start 注入、绘制前同步替换。
 // @author       bygavin
 // @match        http://*/*
 // @match        https://*/*
 // @run-at       document-start
-// @resource     zhPackList https://quantil.jsdelivr.net/gh/gavinliuisme/Web-I18N-zh@main/builtin-packs.json?v=1.0.1
+// @resource     zhPackList https://quantil.jsdelivr.net/gh/gavinliuisme/Web-I18N-zh@main/builtin-packs.json?v=1.0.2
 // @connect      api.github.com
 // @connect      quantil.jsdelivr.net
 // @connect      fastly.jsdelivr.net
@@ -30,7 +30,7 @@
 // 词库来源与许可声明 (Attribution & Licensing)
 // 内置词库提取自 https://github.com/eysp/portainer-ce
 // （commit d106013464，Apache License 2.0），已作提取与清洗修改，
-// 该部分内容遵循 Apache License 2.0（全文副本见仓库 LICENSE.eysp-portainer-ce.txt）。
+// 该部分内容遵循 Apache License 2.0（全文副本见仓库 LICENSE.eysp-apache.txt）。
 // 本脚本其余代码以 MIT 许可发布（全文见仓库 LICENSE）。
 // ---------------------------------------------------------------------------
 
@@ -38,7 +38,7 @@
 (function () {
   'use strict';
 
-  const VERSION = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '1.0.1';
+  const VERSION = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '1.0.2';
 
   const DICT = {};
   let packReady = false;

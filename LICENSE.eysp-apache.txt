@@ -1,6 +1,6 @@
 本文件为 Apache License 2.0 许可证全文副本。
 
-适用范围：portainer-zh.user.js 内置词库中提取自
+适用范围：web-zh.user.js 内置词库中提取自
 https://github.com/eysp/portainer-ce （commit d106013464）的翻译词条部分。
 该部分自原仓库提取后已作全量对齐与清洗修改（Apache License 2.0 第 4(b) 条
 修改声明），依第 4(a) 条随本脚本再分发本许可证全文。
@@ -9,7 +9,7 @@ https://github.com/eysp/portainer-ce （commit d106013464）的翻译词条部�
 This is a verbatim copy of the Apache License, Version 2.0, applied to the
 translation entries extracted from https://github.com/eysp/portainer-ce
 (commit d106013464). Those entries were further extracted and cleaned before
-inclusion in the userscript "Portainer 汉化" (modification declaration per
+inclusion in the userscript "网页汉化" (modification declaration per
 Section 4(b)). No NOTICE file existed in the original repository.
 
 ==========================================================================

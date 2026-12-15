@@ -4,7 +4,7 @@
 
 > **词库来源致谢**：内置汉化词条提取自 [eysp/portainer-ce](https://github.com/eysp/portainer-ce)（提交 d106013464，553 个文件）及 Portainer 2.9.1 时代源码，全量对齐清洗；并融合社区补充词库（未翻译管理面板导出的 user-dict JSON：精确词条、通配规则与 XPath 表列忽略规则）。
 
-> **许可证**：脚本代码以 MIT 许可发布（见 `LICENSE`）；提取自 eysp/portainer-ce 的词条部分遵循 **Apache License 2.0**（全文副本见 `LICENSE.eysp-portainer-ce.txt`），脚本文件头部亦附来源与许可声明。详见下方[「许可证」](#许可证licensing)章节。
+> **许可证**：脚本代码以 MIT 许可发布（见 `LICENSE`）；提取自 eysp/portainer-ce 的词条部分遵循 **Apache License 2.0**（全文副本见 `LICENSE.eysp-apache.txt`），脚本文件头部亦附来源与许可声明。详见下方[「许可证」](#许可证licensing)章节。
 
 ## 元信息
 
@@ -15,7 +15,7 @@
 | 主页 | <https://greasyfork.org/zh-CN/scripts/610268> |
 | 命名空间 | <https://github.com/gavinliuisme/Web-I18N-zh> |
 | 许可 | MIT（脚本代码）；词库部分 Apache License 2.0 |
-| 当前版本 | 1.0.1 |
+| 当前版本 | 1.0.2 |
 
 ## 安装
 
@@ -119,10 +119,11 @@
 ## 许可证（Licensing）
 
 - **脚本代码**（web-zh.user.js 中的脚本逻辑、UI、管理面板等本项目自行编写的部分）：MIT 许可，全文见 [LICENSE](LICENSE)；
-- **内置词库**中提取自 [eysp/portainer-ce](https://github.com/eysp/portainer-ce)（commit d106013464）的翻译词条部分：遵循 **Apache License 2.0**，已作提取与清洗修改（对应第 4(b) 条修改声明），许可证全文副本见 [LICENSE.eysp-portainer-ce.txt](LICENSE.eysp-portainer-ce.txt)；userscript 文件头部（`==/UserScript==` 之后）附有来源与许可声明注释，单独分发脚本文件时声明随文件走；
+- **内置词库**中提取自 [eysp/portainer-ce](https://github.com/eysp/portainer-ce)（commit d106013464）的翻译词条部分：遵循 **Apache License 2.0**，已作提取与清洗修改（对应第 4(b) 条修改声明），许可证全文副本见 [LICENSE.eysp-apache.txt](LICENSE.eysp-apache.txt)；userscript 文件头部（`==/UserScript==` 之后）附有来源与许可声明注释，单独分发脚本文件时声明随文件走；
 - eysp/portainer-ce 原仓库无 NOTICE 文件，故无 NOTICE 内容需转附；
 - 最上游 portainer/portainer（Portainer 官方仓库，英文原文出处）为 Zlib 许可，英文文本取自其公开界面。
 
 ## 更新日志
 
+- **v1.0.2** 许可证里的脚本名改为网页汉化，Apache 副本文件改为 `LICENSE.eysp-apache.txt`。词条来源仍写明 eysp/portainer-ce。
 - **v1.0.1** 网页汉化。已加入的网站可下拉选择内置库，Tailscale 控制台会自动选用。正文长度上限 500 字。
