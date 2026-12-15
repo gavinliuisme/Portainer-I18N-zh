@@ -1,18 +1,19 @@
 // ==UserScript==
 // @name         Portainer 汉化
 // @namespace    https://github.com/gavinliuisme/Portainer-I18N-zh
-// @version      3.7.13
+// @version      3.7.14
 // @description  Portainer CE/BE 界面中文汉化：内置词库 + 正则动态匹配，未翻译文本可收集补译（自定义词条 / 通配符 / XPath 忽略，本地持久化），document-start 注入、绘制前同步替换，无英文闪烁。
 // @author       bygavin
 // @match        http://*/*
 // @match        https://*/*
 // @run-at       document-start
-// @resource     portainerZhPack https://quantil.jsdelivr.net/gh/gavinliuisme/Portainer-I18N-zh@main/portainer-zh-dict.json?v=3.7.13
+// @resource     portainerZhPack https://quantil.jsdelivr.net/gh/gavinliuisme/Portainer-I18N-zh@main/portainer-zh-dict.json?v=3.7.14
 // @connect      api.github.com
 // @connect      quantil.jsdelivr.net
 // @connect      fastly.jsdelivr.net
 // @connect      gcore.jsdelivr.net
 // @connect      ghfast.top
+// @connect      open.bigmodel.cn
 // @grant        GM_getResourceText
 // @grant        GM_xmlhttpRequest
 // @grant        GM_getValue
@@ -37,7 +38,7 @@
 (function () {
   'use strict';
 
-  const VERSION = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '3.7.13';
+  const VERSION = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '3.7.14';
 
   const DICT = {};
   let packReady = false;
@@ -137,7 +138,7 @@
   const WILD_LIST = [];
   const WILD_IGN = [];
 
-  function wildHas(s) { return s.indexOf('*') !== -1 || s.indexOf('?') !== -1 || /\{\{\d+\}\}/.test(s); }
+  function wildHas(s) { return /\{\{\d+\}\}/.test(s); }
 
   function lookup(raw) {
     const key = norm(raw);
@@ -192,12 +193,6 @@
     try { if (localStorage.getItem(STORE_ZH) === '0') zhOn = false; } catch (e) { }
   }
 
-  function nextWildSlot(slot) {
-    let n = 1;
-    while (slot[String(n)]) n++;
-    return String(n);
-  }
-
   function wildRe(pat) {
     let out = '';
     const slot = {};
@@ -212,13 +207,6 @@
         continue;
       }
       const c = pat[i];
-      if (c === '*' || c === '?') {
-        const n = nextWildSlot(slot);
-        groups++;
-        slot[n] = groups;
-        out += c === '*' ? '(.*)' : '(.)';
-        continue;
-      }
       out += c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     }
     return { re: new RegExp('^' + out + '$', 'i'), groups: groups, slot: slot };
@@ -332,7 +320,7 @@
 
   const MACHINE_RE = /[0-9a-f]{16,}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
   function shouldCollect(s) {
-    if (s.length < 2 || s.length > 200) return false;
+    if (s.length < 2 || s.length > 300) return false;
     if (hasZh(s)) return false;
     if (/\d$/.test(s)) return false;
     if (MACHINE_RE.test(s)) return false;
@@ -672,12 +660,12 @@
   }
 
   const SKIP_TAGS = new Set([
-    'SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'PRE', 'CODE', 'TEXTAREA',
+    'SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'PRE', 'CODE',
     'IFRAME', 'CANVAS', 'SVG', 'OBJECT', 'EMBED', 'KBD', 'SAMP', 'VAR', 'MATH'
   ]);
   const SKIP_SELECTOR = '.ptz-ui, .cm-editor, .CodeMirror, .monaco-editor, [contenteditable="true"], [contenteditable=""]';
   const SKIP_CLOSEST = SKIP_SELECTOR +
-    ', script, style, noscript, template, pre, code, textarea, iframe, canvas, svg, kbd, samp, var, math, object, embed';
+    ', script, style, noscript, template, pre, code, iframe, canvas, svg, kbd, samp, var, math, object, embed';
   function isSkippedNode(node) {
     const el = node.nodeType === 1 ? node : node.parentElement;
     if (!el) return false;
@@ -699,11 +687,14 @@
     if (t && t !== v) {
       el.__ptzAttr[name] = { en: v, zh: t };
       el.setAttribute(name, t);
+      return;
     }
+    if (!t) collectPending(v, el);
   }
 
   function translateText(node) {
     if (!siteOn || !zhOn) return;
+    if (node.parentElement && node.parentElement.tagName === 'TEXTAREA') return;
     const raw = node.nodeValue;
     if (!raw || raw === node.__ptzZh) return;
     const trimmed = raw.trim();
@@ -750,7 +741,10 @@
     if (root.closest(SKIP_CLOSEST) || xpathSkipped(root)) return;
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
       acceptNode(node) {
-        if (node.nodeType === 3) return NodeFilter.FILTER_ACCEPT;
+        if (node.nodeType === 3) {
+          if (node.parentElement && node.parentElement.tagName === 'TEXTAREA') return NodeFilter.FILTER_REJECT;
+          return NodeFilter.FILTER_ACCEPT;
+        }
         if (SKIP_TAGS.has(node.tagName)) return NodeFilter.FILTER_REJECT;
         if (node.matches(SKIP_SELECTOR)) return NodeFilter.FILTER_REJECT;
         if (XPATH_LIST.length && XPATH_HITS.has(node)) return NodeFilter.FILTER_REJECT;
@@ -849,6 +843,7 @@
   let addRowUserEl = null, addRowIgnoreEl = null, addEnInputEl = null, addZhInputEl = null, addPatInputEl = null;
   let btnClearPendingEl = null, btnIgnoreAllEl = null, btnClearIgnoreEl = null, btnClearDictEl = null;
   let btnClearXpathEl = null;
+  let btnAiTranslateEl = null, btnAiSaveEl = null, btnAiConfigEl = null, aiConfigRowEl = null;
   let btnCollectEl = null;
   let btnFabEl = null;
   let btnZhEl = null;
@@ -888,6 +883,7 @@
     '.ptz-btn{background:#2a3342;color:#dfe3ea;border:1px solid #3a455a;border-radius:6px;padding:4px 10px;',
     'cursor:pointer;font-size:12px;white-space:nowrap;font-family:inherit;text-align:center;}',
     '.ptz-btn:hover{background:#33405a;}',
+    '.ptz-btn:disabled{opacity:.55;cursor:default;}',
     '.ptz-save{background:#245bb3;border-color:#2f7ce1;}',
     '.ptz-save:hover{background:#2f7ce1;}',
     '.ptz-btn.ptz-off{color:#e8a75c;border-color:#5c4a33;}',
@@ -911,7 +907,10 @@
     '#ptz-panel .ptz-add-ignore{flex-wrap:wrap;}',
     '.ptz-xpath-warn{flex:1 0 100%;color:#e8a75c;font-size:12px;line-height:1.45;}',
     '.ptz-xpath-warn[hidden]{display:none!important;}',
-    '#ptz-panel .ptz-foot{display:flex;gap:8px;align-items:center;padding:8px 14px;border-top:1px solid #2c3342;}',
+    '#ptz-panel .ptz-ai{display:flex;gap:6px;align-items:center;padding:8px 14px;border-top:1px solid #2c3342;flex-wrap:wrap;}',
+    '#ptz-panel .ptz-ai[hidden]{display:none!important;}',
+    '#ptz-panel .ptz-ai .ptz-input{flex:1;min-width:120px;}',
+    '#ptz-panel .ptz-foot{display:flex;gap:8px;align-items:center;padding:8px 14px;border-top:1px solid #2c3342;flex-wrap:wrap;}',
     '#ptz-panel .ptz-hint{flex:1;color:#7a8394;font-size:11px;}',
     '.ptz-empty{padding:40px 20px;text-align:center;color:#7a8394;}',
     '.ptz-more{padding:10px;text-align:center;color:#7a8394;font-size:12px;}',
@@ -934,12 +933,14 @@
     badgeEl.hidden = PENDING.size === 0;
   }
 
-  function setHint(msg) {
+  function setHint(msg, ms) {
     const el = document.getElementById('ptz-hint');
     if (!el) return;
     el.textContent = msg || '';
     if (hintTimer) clearTimeout(hintTimer);
-    hintTimer = setTimeout(function () { el.textContent = ''; hintTimer = 0; }, 4000);
+    hintTimer = 0;
+    const wait = ms == null ? 4000 : ms;
+    if (wait > 0) hintTimer = setTimeout(function () { el.textContent = ''; hintTimer = 0; }, wait);
   }
 
   function makePendingRow(en) {
@@ -950,6 +951,7 @@
     const input = h('input', 'ptz-input', '');
     input.type = 'text';
     input.placeholder = '输入中文翻译…';
+    if (AI_DRAFT.has(en)) input.value = AI_DRAFT.get(en);
     const btnSave = h('button', 'ptz-btn ptz-save', '保存');
     const btnDel = h('button', 'ptz-btn ptz-del', '忽略');
     const btnLoc = h('button', 'ptz-btn', '定位');
@@ -971,11 +973,11 @@
       setHint(/\d/.test(en) ? '已填充到自定义：可先点 N→{{n}} 把数字转为通配符（译文数字同步转换），再输入译文添加'
                             : '已填充到自定义输入框，输入译文后点"添加"');
     }));
-    menu.appendChild(menuItem('转忽略', '把英文填充到"已忽略"输入框并切换过去（可改成通配符后再添加）', function () {
+    menu.appendChild(menuItem('转忽略', '把英文填充到"已忽略"输入框并切换过去（可点 N→{{n}} 后再添加）', function () {
       if (addPatInputEl) addPatInputEl.value = en;
       switchTab('ignore');
       if (addPatInputEl) addPatInputEl.focus();
-      setHint('已填充到忽略输入框：可把数字等改成 * 后再添加，命中同类文本');
+      setHint('已填充到忽略输入框：可点 N→{{n}} 把数字变成 {{1}} 后再添加，命中同类文本');
     }));
     menu.appendChild(menuItem('转 XPath', '定位当前页面包含该文本的元素，生成 XPath 填入"已忽略"输入框（行序号如 tr[2] 改成 tr[*] 可忽略所有行同位置元素）', function () {
       const px = xpathForText(en);
@@ -1106,7 +1108,7 @@
     const add = h('div', 'ptz-add');
     const enInput = h('input', 'ptz-input', '');
     enInput.type = 'text';
-    enInput.placeholder = '英文原文（模糊用 {{1}}，也支持 * / ?）';
+    enInput.placeholder = '英文原文（模糊只用 {{1}}、{{2}}）';
     const zhInput = h('input', 'ptz-input', '');
     zhInput.type = 'text';
     zhInput.placeholder = '中文译文';
@@ -1146,7 +1148,7 @@
     const add = h('div', 'ptz-add ptz-add-ignore');
     const patInput = h('input', 'ptz-input', '');
     patInput.type = 'text';
-    patInput.placeholder = '英文 / 通配符 / XPath（以 / 开头，tr[*] 匹配所有行）';
+    patInput.placeholder = '英文 / {{1}} / XPath（以 / 开头，tr[*] 匹配所有行）';
     const btnWild = h('button', 'ptz-btn', 'N→{{n}}');
     btnWild.title = '把数字/日期从左到右变成 {{1}}、{{2}}（仅对文本规则有效）';
     btnWild.addEventListener('click', function () {
@@ -1264,6 +1266,10 @@
     if (btnClearIgnoreEl) btnClearIgnoreEl.hidden = activeTab !== 'ignore';
     if (btnClearXpathEl) btnClearXpathEl.hidden = activeTab !== 'ignore' || XPATH_IGN.size === 0;
     if (btnClearDictEl) btnClearDictEl.hidden = activeTab !== 'user';
+    if (btnAiTranslateEl) btnAiTranslateEl.hidden = activeTab !== 'pending';
+    if (btnAiSaveEl) btnAiSaveEl.hidden = activeTab !== 'pending';
+    if (btnAiConfigEl) btnAiConfigEl.hidden = activeTab !== 'pending';
+    if (aiConfigRowEl && activeTab !== 'pending') aiConfigRowEl.hidden = true;
     listEl.textContent = '';
     let entries;
     if (activeTab === 'pending') {
@@ -1664,6 +1670,18 @@
     searchWrap.appendChild(btnSearchIgnore);
 
     const foot = h('div', 'ptz-foot');
+    btnAiTranslateEl = h('button', 'ptz-btn ptz-save', '一键翻译');
+    btnAiTranslateEl.title = '用智谱把未翻译条目译成中文，只填入译文框，不自动保存';
+    btnAiTranslateEl.addEventListener('click', function () { runAiTranslate(); });
+    btnAiSaveEl = h('button', 'ptz-btn ptz-save', '一键保存');
+    btnAiSaveEl.title = '把已填写译文的未翻译条目存入自定义词库，空译文不保存';
+    btnAiSaveEl.addEventListener('click', function () { saveFilledPending(); });
+    btnAiConfigEl = h('button', 'ptz-btn', '配置');
+    btnAiConfigEl.title = '填写智谱 API Key、接口地址和模型';
+    btnAiConfigEl.addEventListener('click', function () {
+      if (!aiConfigRowEl) return;
+      aiConfigRowEl.hidden = !aiConfigRowEl.hidden;
+    });
     const hint = h('span', 'ptz-hint', '');
     hint.id = 'ptz-hint';
     btnClearPendingEl = h('button', 'ptz-btn', '清空未翻译');
@@ -1707,6 +1725,9 @@
       setHint('已清空 ' + n + ' 条 XPath 规则');
       renderPanel();
     });
+    foot.appendChild(btnAiTranslateEl);
+    foot.appendChild(btnAiSaveEl);
+    foot.appendChild(btnAiConfigEl);
     foot.appendChild(hint);
     foot.appendChild(btnClearPendingEl);
     foot.appendChild(btnIgnoreAllEl);
@@ -1748,6 +1769,8 @@
     panelEl.appendChild(addRowIgnoreEl);
     listScrollEl = h('div', 'ptz-list', '');
     panelEl.appendChild(listScrollEl);
+    aiConfigRowEl = makeAiConfigRow();
+    panelEl.appendChild(aiConfigRowEl);
     panelEl.appendChild(foot);
     panelEl.appendChild(fileInput);
 
@@ -1786,7 +1809,7 @@
     for (let i = 0; i < keys.length; i++) {
       const v = obj[keys[i]];
       if (typeof v !== 'string' || !v) continue;
-      if (forceWild || keys[i].indexOf('*') !== -1 || /\{\{\d+\}\}/.test(keys[i])) wildcards.push([keys[i], v]);
+      if (/\{\{\d+\}\}/.test(keys[i])) wildcards.push([keys[i], v]);
       else dict[keys[i]] = v;
     }
   }
@@ -1980,6 +2003,236 @@
         sha: typeof stored.contentSha === 'string' ? stored.contentSha : ''
       };
     } catch (e) { return null; }
+  }
+
+  const AI_STORE = 'portainerZhAi';
+  const AI_DEFAULT_BASE = 'https://open.bigmodel.cn/api/paas/v4';
+  const AI_DEFAULT_MODEL = 'glm-4-flash';
+  const AI_DRAFT = new Map();
+  let aiBusy = false;
+
+  function readAiConfig() {
+    const cfg = { key: '', base: AI_DEFAULT_BASE, model: AI_DEFAULT_MODEL, sites: {} };
+    try {
+      if (typeof GM_getValue !== 'function') return cfg;
+      const v = GM_getValue(AI_STORE, null);
+      if (!v || typeof v !== 'object' || Array.isArray(v)) return cfg;
+      if (typeof v.key === 'string') cfg.key = v.key;
+      if (typeof v.base === 'string' && v.base.trim()) cfg.base = v.base.trim();
+      if (typeof v.model === 'string' && v.model.trim()) cfg.model = v.model.trim();
+      if (v.sites && typeof v.sites === 'object' && !Array.isArray(v.sites)) cfg.sites = v.sites;
+    } catch (e) { }
+    return cfg;
+  }
+  function writeAiConfig(cfg) {
+    try { if (typeof GM_setValue === 'function') GM_setValue(AI_STORE, cfg); } catch (e) { }
+  }
+  function makeAiConfigRow() {
+    const row = h('div', 'ptz-ai', '');
+    row.hidden = true;
+    const keyInput = h('input', 'ptz-input', '');
+    keyInput.type = 'password';
+    keyInput.placeholder = 'API Key';
+    keyInput.autocomplete = 'off';
+    const baseInput = h('input', 'ptz-input', '');
+    baseInput.type = 'text';
+    baseInput.placeholder = '接口地址';
+    const modelInput = h('input', 'ptz-input', '');
+    modelInput.type = 'text';
+    modelInput.placeholder = '模型';
+    const saved = readAiConfig();
+    keyInput.value = saved.key;
+    baseInput.value = saved.base;
+    modelInput.value = saved.model;
+    const btnSave = h('button', 'ptz-btn ptz-save', '保存');
+    btnSave.addEventListener('click', function () {
+      const cfg = readAiConfig();
+      cfg.key = keyInput.value.trim();
+      cfg.base = baseInput.value.trim() || AI_DEFAULT_BASE;
+      cfg.model = modelInput.value.trim() || AI_DEFAULT_MODEL;
+      baseInput.value = cfg.base;
+      modelInput.value = cfg.model;
+      writeAiConfig(cfg);
+      setHint(cfg.key ? '已保存智谱配置' : '已保存，但还没有 API Key');
+    });
+    row.appendChild(keyInput);
+    row.appendChild(baseInput);
+    row.appendChild(modelInput);
+    row.appendChild(btnSave);
+    return row;
+  }
+  function aiSleep(ms) {
+    return new Promise(function (resolve) { setTimeout(resolve, ms); });
+  }
+  function parseAiJson(text) {
+    let s = String(text || '').trim();
+    s = s.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
+    return JSON.parse(s);
+  }
+  function aiChat(cfg, messages, maxTokens) {
+    return new Promise(function (resolve, reject) {
+      if (typeof GM_xmlhttpRequest !== 'function') { reject(new Error('no GM_xmlhttpRequest')); return; }
+      const base = String(cfg.base || AI_DEFAULT_BASE).replace(/\/+$/, '');
+      GM_xmlhttpRequest({
+        method: 'POST',
+        url: base + '/chat/completions',
+        headers: {
+          'authorization': 'Bearer ' + cfg.key,
+          'content-type': 'application/json'
+        },
+        data: JSON.stringify({
+          model: cfg.model || AI_DEFAULT_MODEL,
+          messages: messages,
+          temperature: 0.3,
+          max_tokens: maxTokens || 1800,
+          response_format: { type: 'json_object' }
+        }),
+        timeout: 60000,
+        onload: function (res) {
+          if (!res || res.status !== 200) { reject(new Error('HTTP ' + (res && res.status))); return; }
+          try {
+            const j = JSON.parse(res.responseText || '');
+            const s = j && j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content;
+            if (!s || !String(s).trim()) reject(new Error('empty'));
+            else resolve(String(s));
+          } catch (e) { reject(e); }
+        },
+        onerror: function () { reject(new Error('network')); },
+        ontimeout: function () { reject(new Error('timeout')); }
+      });
+    });
+  }
+  function aiChatRetry(cfg, messages, maxTokens) {
+    return aiChat(cfg, messages, maxTokens).catch(function () {
+      return aiSleep(8000).then(function () { return aiChat(cfg, messages, maxTokens); });
+    });
+  }
+  function pendingForAi() {
+    const q = (searchInputEl && searchInputEl.value ? searchInputEl.value : '').trim().toLowerCase();
+    const rows = [];
+    PENDING.forEach(function (ts, k) {
+      if (!q || k.toLowerCase().indexOf(q) !== -1) rows.push([k, ts]);
+    });
+    rows.sort(function (a, b) { return b[1] - a[1]; });
+    const keys = [];
+    for (let i = 0; i < rows.length; i++) keys.push(rows[i][0]);
+    return keys;
+  }
+  function ensureSiteBrief(cfg, keys) {
+    const id = siteKey();
+    if (cfg.sites && typeof cfg.sites[id] === 'string' && cfg.sites[id]) return Promise.resolve(cfg.sites[id]);
+    const sample = [];
+    for (let i = 0; i < keys.length && sample.length < 8; i++) sample.push(String(keys[i]).slice(0, 80));
+    const user = '主机：' + location.host + '\n页面标题：' + (document.title || '') + '\n待译摘录：\n' + sample.join('\n');
+    return aiChatRetry(cfg, [
+      { role: 'system', content: '根据主机名、页面标题和界面原文，判断这是什么网站。只返回 JSON：{"site":"一两句中文，说明产品名称和界面领域"}。不要编造没出现的功能。' },
+      { role: 'user', content: user }
+    ], 200).then(function (text) {
+      let brief = '';
+      try {
+        const obj = parseAiJson(text);
+        if (obj && typeof obj.site === 'string') brief = obj.site.trim();
+      } catch (e) { brief = ''; }
+      if (!brief) return '';
+      const next = readAiConfig();
+      if (!next.sites || typeof next.sites !== 'object' || Array.isArray(next.sites)) next.sites = {};
+      next.sites[id] = brief.slice(0, 200);
+      writeAiConfig(next);
+      cfg.sites = next.sites;
+      return next.sites[id];
+    }).catch(function () { return ''; });
+  }
+  function applyAiBatch(keys, text) {
+    let obj = null;
+    try { obj = parseAiJson(text); } catch (e) { return 0; }
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return 0;
+    if (obj.translations && typeof obj.translations === 'object' && !Array.isArray(obj.translations)) obj = obj.translations;
+    let n = 0;
+    for (let i = 0; i < keys.length; i++) {
+      const en = keys[i];
+      let zh = obj[en];
+      if (typeof zh !== 'string') zh = obj[en.trim()];
+      if (typeof zh !== 'string') continue;
+      zh = zh.trim();
+      if (!zh || zh === en) continue;
+      AI_DRAFT.set(en, zh.slice(0, 300));
+      n++;
+    }
+    return n;
+  }
+  function saveFilledPending() {
+    const filled = new Map();
+    AI_DRAFT.forEach(function (zh, en) {
+      const v = String(zh || '').trim();
+      if (v && PENDING.has(en)) filled.set(en, v);
+    });
+    if (panelEl) {
+      const rows = panelEl.querySelectorAll('.ptz-list .ptz-row');
+      for (let i = 0; i < rows.length; i++) {
+        const en = rows[i].dataset.en;
+        if (!en || !PENDING.has(en)) continue;
+        const input = rows[i].querySelector('.ptz-edit .ptz-input');
+        if (!input) continue;
+        const v = input.value.trim();
+        if (v) filled.set(en, v);
+        else filled.delete(en);
+      }
+    }
+    let n = 0;
+    filled.forEach(function (zh, en) {
+      if (addUserTranslation(en, zh, true)) {
+        AI_DRAFT.delete(en);
+        n++;
+      }
+    });
+    if (n) {
+      saveUserDict();
+      savePendingNow();
+      translateAll();
+      renderPanel();
+      setHint('已保存 ' + n + ' 条有译文的条目');
+    } else setHint('没有已填写的译文');
+  }
+  function runAiTranslate() {
+    if (aiBusy) return;
+    const cfg = readAiConfig();
+    if (!cfg.key) {
+      if (aiConfigRowEl) aiConfigRowEl.hidden = false;
+      setHint('请先点「配置」填写智谱 API Key');
+      return;
+    }
+    const keys = pendingForAi();
+    if (!keys.length) { setHint('没有可翻译的未翻译条目'); return; }
+    if (!window.confirm('用智谱翻译 ' + keys.length + ' 条？译文只填入输入框，不会自动保存。')) return;
+    aiBusy = true;
+    if (btnAiTranslateEl) btnAiTranslateEl.disabled = true;
+    setHint('正在判断当前站点…', 0);
+    ensureSiteBrief(cfg, keys).then(function (brief) {
+      const hostLine = '主机：' + location.host + '\n页面标题：' + (document.title || '');
+      const siteLine = brief ? ('当前站点：' + brief + '\n' + hostLine) : hostLine;
+      const system = '你把软件界面英文译成简体中文，用词要符合给定站点的界面习惯。只返回一个 JSON 对象，键必须是给出的原文，值是译文。保留原文里的 {{n}}、*、%s 和数字。不要 markdown，不要解释。';
+      setHint('正在翻译 ' + keys.length + ' 条…', 0);
+      const user = siteLine + '\n待译 JSON：\n' + JSON.stringify(keys);
+      const maxTokens = Math.min(8192, Math.max(512, keys.length * 40));
+      aiChatRetry(cfg, [
+        { role: 'system', content: system },
+        { role: 'user', content: user }
+      ], maxTokens).then(function (text) {
+        const filled = applyAiBatch(keys, text);
+        aiBusy = false;
+        if (btnAiTranslateEl) btnAiTranslateEl.disabled = false;
+        renderPanel();
+        setHint('已填入 ' + filled + ' 条，跳过 ' + (keys.length - filled) + ' 条。核对后点「一键保存」', 8000);
+      }).catch(function () {
+        aiBusy = false;
+        if (btnAiTranslateEl) btnAiTranslateEl.disabled = false;
+        setHint('翻译失败');
+      });
+    }).catch(function () {
+      aiBusy = false;
+      if (btnAiTranslateEl) btnAiTranslateEl.disabled = false;
+      setHint('翻译失败');
+    });
   }
 
   const STORE_SITES = 'portainerZhSites';
