@@ -10,7 +10,7 @@
       "id": "tailscale-zh",
       "file": "tailscale-zh-dict.json",
       "title": "Tailscale",
-      "hash": "f93dc9f67f4ef4d7e456e3e067e68f5e4362e0bf",
+      "hash": "babece451d164e9be90c6234df2a6c7145f8ae06",
       "match": ["https://console.tailscale.com"]
     }
   ]
