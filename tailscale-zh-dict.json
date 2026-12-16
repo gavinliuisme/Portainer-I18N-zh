@@ -1631,7 +1631,14 @@
       "Promo code": "促销码",
       "Enter promo code": "输入促销码",
       "Upon inviting or provisioning a user, that user does not immediately occupy a seat. A user occupies a vacant seat when they first log into the admin console or when they first authenticate a device. A user vacates a seat when they leave the tailnet, or if their account is deleted, suspended, or deprovisioned by the IdP. Seats are reusable, meaning they can be continually vacated and occupied by different users.": "邀请或配置用户后，该用户不会立即占用席位。用户首次登录管理控制台或首次完成设备身份验证时，才会占用一个空席位。用户离开 tailnet，或其身份提供商（IdP）删除、暂停或取消配置其账户时，会释放所占用的席位。席位可重复使用，即不同用户可持续地释放并占用这些席位。",
-      "The tailnet Owner, Admin, or Billing Admin can increase or decrease the number of purchased seats per month. Seats can be added or removed at any time, but the total number of seats cannot decrease below the number of occupied seats. You’re charged for all seats on your tailnet, including vacant ones, so adjust accordingly.": "tailnet 的所有者、管理员或账单管理员可每月调整已购买席位的数量。席位可随时增减，但席位总数不得低于已占用席位数量。系统会对 tailnet 上的所有席位（包括空置席位）计费，请据此进行调整。"
+      "The tailnet Owner, Admin, or Billing Admin can increase or decrease the number of purchased seats per month. Seats can be added or removed at any time, but the total number of seats cannot decrease below the number of occupied seats. You’re charged for all seats on your tailnet, including vacant ones, so adjust accordingly.": "tailnet 的所有者、管理员或账单管理员可每月调整已购买席位的数量。席位可随时增减，但席位总数不得低于已占用席位数量。系统会对 tailnet 上的所有席位（包括空置席位）计费，请据此进行调整。",
+      "Log out": "退出登录",
+      "You are currently on a free Personal plan. As your network grows, choose a plan to unlock additional features and add more devices and users.": "您目前处于免费个人计划。随着您的网络增长，选择一个计划以解锁更多功能和添加更多设备和用户。",
+      "Choose a plan": "选择一个计划",
+      "Free plan": "免费计划",
+      "Updated": "已更新",
+      "Updating": "正在更新",
+      "Node returned error: \"failed to find cmd/tailscale binary: readlink /proc/self/exe: no such file or directory\"": "节点返回错误：\"未找到 cmd/tailscale 二进制文件：readlink /proc/self/exe：无该文件或目录\""
     },
     "fuzzy": {
       "From another device on your tailnet, run this command to SSH into {{1}}.": "从您的tailnet上的另一台设备运行此命令以SSH进入 {{1}}。",
@@ -1661,7 +1668,8 @@
       "Copy {\"dst\": [\"{{1}}\"]} to your clip board.": "将{\"dst\": [\"{{1}}\"]}复制到您的剪贴板。",
       "Filter by {{1}}": "按 {{1}} 过滤",
       "Delete the {{1}} tailnet": "删除 {{1}} tailnet",
-      "{{1}} grant has been deleted.": "已删除{{1}}个授权。"
+      "{{1}} grant has been deleted.": "已删除{{1}}个授权。",
+      "{{1}} updated": "{{1}} 已更新"
     }
   },
   "xpaths": []
