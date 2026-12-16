@@ -1,4 +1,4 @@
-# 网页汉化
+# <img src="icon.png" width="32" height="32" alt=""> 网页汉化
 
 ## 已支持的内置库
 
@@ -19,7 +19,7 @@
 
 | 项 | 值 |
 | --- | --- |
-| 脚本名 | 网页汉化 |
+| 脚本名 | <img src="icon.png" width="20" height="20" alt=""> 网页汉化 |
 | 作者 | bygavin |
 | 主页 | <https://greasyfork.org/zh-CN/scripts/610268> |
 | 命名空间 | <https://github.com/gavinliuisme/Web-I18N-zh> |
