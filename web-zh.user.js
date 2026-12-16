@@ -1,13 +1,13 @@
 // ==UserScript==
 // @name         网页汉化
 // @namespace    https://github.com/gavinliuisme/Web-I18N-zh
-// @version      1.0.2
+// @version      1.0.3
 // @description  已加入网站的界面汉化：内置词库按网站选择，未翻译文本可收集补译。document-start 注入、绘制前同步替换。
 // @author       bygavin
 // @match        http://*/*
 // @match        https://*/*
 // @run-at       document-start
-// @resource     zhPackList https://quantil.jsdelivr.net/gh/gavinliuisme/Web-I18N-zh@main/builtin-packs.json?v=1.0.2
+// @resource     zhPackList https://quantil.jsdelivr.net/gh/gavinliuisme/Web-I18N-zh@main/builtin-packs.json?v=1.0.3
 // @connect      api.github.com
 // @connect      quantil.jsdelivr.net
 // @connect      fastly.jsdelivr.net
@@ -38,7 +38,7 @@
 (function () {
   'use strict';
 
-  const VERSION = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '1.0.2';
+  const VERSION = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '1.0.3';
 
   const DICT = {};
   let packReady = false;
@@ -318,11 +318,155 @@
     rebuildXpathList();
   }
 
+  const MONTH_NUM = {
+    jan: 1, january: 1, feb: 2, february: 2, mar: 3, march: 3, apr: 4, april: 4,
+    may: 5, jun: 6, june: 6, jul: 7, july: 7, aug: 8, august: 8,
+    sep: 9, sept: 9, september: 9, oct: 10, october: 10, nov: 11, november: 11,
+    dec: 12, december: 12
+  };
+  const MONTH_SRC = 'jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?';
+  const MONTH_ATOM = '(?:' + MONTH_SRC + ')';
+  const WD_SRC = '(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|tues|thurs|thur|mon|tue|wed|thu|fri|sat|sun)\\.?,?\\s+';
+  const ORD_SRC = '(?:st|nd|rd|th)?';
+  const TZ_SRC = '(?:UTC|GMT)(?:\\s*[+-]\\d{1,2}(?::?\\d{2})?)?|[+-]\\d{2}:?\\d{2}|EST|EDT|CST|CDT|MST|MDT|PST|PDT|HST|AKST|AKDT|BST|CET|CEST|IST|JST|KST|AEST|AEDT|NZST|NZDT|WET|WEST|EET|EEST|MSK|HKT|SGT|AST|ADT|NST|NDT|Z';
+  const ABS_DATE_RE = new RegExp(
+    '(?<![\\w/])\\d{4}-\\d{2}-\\d{2}(?:[T ]\\d{2}:\\d{2}(?::\\d{2})?(?:\\.\\d{1,3})?(?:Z|[+-]\\d{2}:?\\d{2})?)?(?![\\w-])' +
+    '|(?<![\\w/])(?:' + WD_SRC + ')?(?:' +
+      MONTH_ATOM + '\\.?\\s+\\d{1,2}' + ORD_SRC + '(?:,\\s*|\\s+)\\d{4}' +
+      '|' + MONTH_ATOM + '\\.?\\s+\\d{1,2}' + ORD_SRC +
+      '|' + '\\d{1,2}' + ORD_SRC + '\\s+' + MONTH_ATOM + '\\.?,?\\s+\\d{4}' +
+      '|' + '\\d{1,2}' + ORD_SRC + '\\s+' + MONTH_ATOM + '\\.?' +
+    ')(?:(?:\\s+at)?\\s+\\d{1,2}:\\d{2}(?::\\d{2})?(?:\\.\\d{1,3})?(?:\\s*[AaPp][Mm])?(?:\\s+(?:' + TZ_SRC + '))?)?(?![\\w])' +
+    '|(?<![\\w/:T-])\\d{1,2}:\\d{2}(?::\\d{2})?(?:\\.\\d{1,3})?(?:\\s*[AaPp][Mm])?(?:\\s+(?:' + TZ_SRC + '))?(?![\\w])',
+    'gi'
+  );
+
+  function pad2(n) {
+    n = String(n);
+    return n.length >= 2 ? n : '0' + n;
+  }
+
+  function glueTz(tz) {
+    if (!tz) return '';
+    const t = tz.replace(/\s+/g, '');
+    if (/^(?:Z|[+-]\d{2}:?\d{2})$/i.test(t)) return t.toUpperCase();
+    return ' ' + t.toUpperCase();
+  }
+
+  function formatClock(h, mi, se, ap) {
+    h = +h;
+    mi = +mi;
+    if (h < 0 || mi > 59) return null;
+    if (se != null && se !== '' && +se > 59) return null;
+    if (ap) {
+      const a = String(ap).toUpperCase();
+      if (h < 1 || h > 12) return null;
+      if (a === 'AM') h = h === 12 ? 0 : h;
+      else if (a === 'PM') h = h === 12 ? 12 : h + 12;
+      else return null;
+    } else if (h > 23) return null;
+    let out = pad2(h) + ':' + pad2(mi);
+    if (se != null && se !== '') out += ':' + pad2(+se);
+    return out;
+  }
+
+  function formatIso(s) {
+    const m = String(s).match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?(?:\.\d{1,3})?(Z|[+-]\d{2}:?\d{2})?)?$/);
+    if (!m) return null;
+    const month = +m[2];
+    const day = +m[3];
+    if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+    let out = m[1] + '-' + pad2(month) + '-' + pad2(day);
+    if (m[4] != null) {
+      const clock = formatClock(m[4], m[5], m[6] || '', '');
+      if (!clock) return null;
+      out += ' ' + clock;
+      if (m[7]) out += glueTz(m[7]);
+    }
+    return out;
+  }
+
+  function formatTimeOnly(s) {
+    const tm = String(s).match(new RegExp('^(\\d{1,2}):(\\d{2})(?::(\\d{2}))?(?:\\.\\d{1,3})?(?:\\s*([AaPp][Mm]))?(?:\\s+(' + TZ_SRC + '))?$', 'i'));
+    if (!tm) return null;
+    const clock = formatClock(tm[1], tm[2], tm[3] || '', tm[4] || '');
+    if (!clock) return null;
+    return clock + (tm[5] ? glueTz(tm[5]) : '');
+  }
+
+  function formatAbsSpan(s) {
+    const iso = formatIso(s);
+    if (iso) return iso;
+    let rest = String(s).replace(/^(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|tues|thurs|thur|mon|tue|wed|thu|fri|sat|sun)\.?,?\s+/i, '');
+    let dm = rest.match(new RegExp('^(' + MONTH_SRC + ')\\.?\\s+(\\d{1,2})' + ORD_SRC + '(?:,\\s*|\\s+)(\\d{4})', 'i'));
+    let year = '';
+    let month = 0;
+    let day = 0;
+    if (dm) {
+      month = MONTH_NUM[dm[1].toLowerCase()] || 0;
+      day = +dm[2];
+      year = dm[3];
+      rest = rest.slice(dm[0].length);
+    } else if ((dm = rest.match(new RegExp('^(' + MONTH_SRC + ')\\.?\\s+(\\d{1,2})' + ORD_SRC, 'i')))) {
+      month = MONTH_NUM[dm[1].toLowerCase()] || 0;
+      day = +dm[2];
+      rest = rest.slice(dm[0].length);
+    } else if ((dm = rest.match(new RegExp('^(\\d{1,2})' + ORD_SRC + '\\s+(' + MONTH_SRC + ')\\.?\\s*,?\\s+(\\d{4})', 'i')))) {
+      day = +dm[1];
+      month = MONTH_NUM[dm[2].toLowerCase()] || 0;
+      year = dm[3];
+      rest = rest.slice(dm[0].length);
+    } else if ((dm = rest.match(new RegExp('^(\\d{1,2})' + ORD_SRC + '\\s+(' + MONTH_SRC + ')\\.?', 'i')))) {
+      day = +dm[1];
+      month = MONTH_NUM[dm[2].toLowerCase()] || 0;
+      rest = rest.slice(dm[0].length);
+    } else {
+      return formatTimeOnly(s);
+    }
+    if (!month || day < 1 || day > 31) return null;
+    if (year && !/^\d{4}$/.test(year)) return null;
+    let out = year ? year + '-' + pad2(month) + '-' + pad2(day) : pad2(month) + '-' + pad2(day);
+    if (!rest) return out;
+    const tm = rest.match(new RegExp('^(?:\\s+at)?\\s+(\\d{1,2}):(\\d{2})(?::(\\d{2}))?(?:\\.\\d{1,3})?(?:\\s*([AaPp][Mm]))?(?:\\s+(' + TZ_SRC + '))?$', 'i'));
+    if (!tm) return null;
+    const clock = formatClock(tm[1], tm[2], tm[3] || '', tm[4] || '');
+    if (!clock) return null;
+    return out + ' ' + clock + (tm[5] ? glueTz(tm[5]) : '');
+  }
+
+  function formatAbsDates(s) {
+    ABS_DATE_RE.lastIndex = 0;
+    return String(s).replace(ABS_DATE_RE, function (span) {
+      const next = formatAbsSpan(span);
+      return next == null ? span : next;
+    });
+  }
+
+  function fullyDateText(s) {
+    const n = norm(s);
+    if (!n) return false;
+    ABS_DATE_RE.lastIndex = 0;
+    let saw = false;
+    const rest = n.replace(ABS_DATE_RE, function (span) {
+      if (formatAbsSpan(span) == null) return span;
+      saw = true;
+      return ' ';
+    });
+    return saw && !/[A-Za-z]/.test(rest);
+  }
+
   const MACHINE_RE = /[0-9a-f]{16,}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
   function shouldCollect(s) {
     if (s.length < 2 || s.length > 500) return false;
     if (hasZh(s)) return false;
-    if (/\d$/.test(s)) return false;
+    if (fullyDateText(s)) return false;
+    if (/\d$/.test(s)) {
+      ABS_DATE_RE.lastIndex = 0;
+      const rest = s.replace(ABS_DATE_RE, function (span) {
+        return formatAbsSpan(span) == null ? span : ' ';
+      });
+      if (/\d$/.test(rest.trim()) || !/[A-Za-z]/.test(rest)) return false;
+    }
     if (MACHINE_RE.test(s)) return false;
     if (/^https?:\/\//i.test(s)) return false;
     if (s.replace(/[^A-Za-z]/g, '').length < 2) return false;
@@ -680,16 +824,28 @@
   function translateAttr(el, name) {
     if (!siteOn || !zhOn) return;
     const v = el.getAttribute(name);
-    if (!v || v.length > 500 || !/[A-Za-z]/.test(v)) return;
+    if (!v || v.length > 500) return;
+    if (!/[A-Za-z]/.test(v) && !/\d{1,2}:\d{2}/.test(v)) return;
     if (!el.__ptzAttr) el.__ptzAttr = {};
     if (el.__ptzAttr[name] && el.__ptzAttr[name].zh === v) return;
+    const known = ATTRS.indexOf(name) !== -1;
+    const ignored = isIgnoredKey(norm(v));
     const t = lookup(v);
-    if (t && t !== v) {
-      el.__ptzAttr[name] = { en: v, zh: t };
-      el.setAttribute(name, t);
-      return;
-    }
-    if (!t) collectPending(v, el);
+    const body = (!known || ignored) ? t : formatAbsDates(t || v);
+    if (!t && !ignored && !(known && fullyDateText(v))) collectPending(v, el);
+    if (!body || body === v) return;
+    el.__ptzAttr[name] = { en: v, zh: body };
+    el.setAttribute(name, body);
+  }
+
+  function applyText(node, raw, body) {
+    const lead = raw.slice(0, raw.length - raw.trimStart().length);
+    const trail = raw.slice(raw.trimEnd().length);
+    const next = lead + body + trail;
+    if (next === raw) return;
+    node.__ptzEn = raw;
+    node.__ptzZh = next;
+    node.nodeValue = next;
   }
 
   function translateText(node) {
@@ -698,18 +854,15 @@
     const raw = node.nodeValue;
     if (!raw || raw === node.__ptzZh) return;
     const trimmed = raw.trim();
-    if (!trimmed || trimmed.length > 500 || !/[A-Za-z]/.test(trimmed)) return;
+    if (!trimmed || trimmed.length > 500) return;
+    if (!/[A-Za-z]/.test(trimmed) && !/\d{1,2}:\d{2}/.test(trimmed)) return;
     if (YAML_SHAPE_RE.test(trimmed) || YAML_LIST_RE.test(trimmed)) return;
+    const ignored = isIgnoredKey(norm(raw));
     const t = lookup(raw);
-    if (!t) { collectPending(raw, node.parentElement); return; }
-    const lead = raw.slice(0, raw.length - raw.trimStart().length);
-    const trail = raw.slice(raw.trimEnd().length);
-    const next = lead + t + trail;
-    if (next !== raw) {
-      node.__ptzEn = raw;
-      node.__ptzZh = next;
-      node.nodeValue = next;
-    }
+    const body = ignored ? t : formatAbsDates(t || trimmed);
+    if (!t && !ignored && !fullyDateText(trimmed)) collectPending(raw, node.parentElement);
+    if (!body || body === trimmed) return;
+    applyText(node, raw, body);
   }
 
   function restoreEnglish(root) {
