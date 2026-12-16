@@ -425,7 +425,7 @@
     }
     if (!month || day < 1 || day > 31) return null;
     if (year && !/^\d{4}$/.test(year)) return null;
-    let out = year ? year + '-' + pad2(month) + '-' + pad2(day) : pad2(month) + '-' + pad2(day);
+    let out = year ? year + '-' + pad2(month) + '-' + pad2(day) : month + '月' + day + '日';
     if (!rest) return out;
     const tm = rest.match(new RegExp('^(?:\\s+at)?\\s+(\\d{1,2}):(\\d{2})(?::(\\d{2}))?(?:\\.\\d{1,3})?(?:\\s*([AaPp][Mm]))?(?:\\s+(' + TZ_SRC + '))?$', 'i'));
     if (!tm) return null;
