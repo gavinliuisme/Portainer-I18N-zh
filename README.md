@@ -24,7 +24,7 @@
 | 主页 | <https://greasyfork.org/zh-CN/scripts/610268> |
 | 命名空间 | <https://github.com/gavinliuisme/Web-I18N-zh> |
 | 许可 | MIT（脚本代码）；词库部分 Apache License 2.0 |
-| 当前版本 | 1.0.3 |
+| 当前版本 | 1.0.4 |
 
 ## 安装
 
@@ -134,6 +134,7 @@
 
 ## 更新日志
 
+- **v1.0.4** 查询提交号时在控制台记状态和缓存响应头。`api.github.com` 返回 403 时改走 `gh-proxy.com`，文件镜像由 `ghfast.top` 改为 `gh-proxy.com`。面板按钮不再被网站样式拉成整行。提示和确认都改到面板下方。
 - **v1.0.3** 绝对日期按原文有的部分显示为 `yyyy-MM-dd HH:mm:ss`。整句只有日期的不进未翻译，长句仍收集原始英文。
 - **v1.0.2** 许可证里的脚本名改为网页汉化，Apache 副本文件改为 `LICENSE.eysp-apache.txt`。词条来源仍写明 eysp/portainer-ce。
 - **v1.0.1** 网页汉化。已加入的网站可下拉选择内置库，Tailscale 控制台会自动选用。正文长度上限 500 字。

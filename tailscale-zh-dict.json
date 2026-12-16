@@ -1638,7 +1638,23 @@
       "Free plan": "免费计划",
       "Updated": "已更新",
       "Updating": "正在更新",
-      "Node returned error: \"failed to find cmd/tailscale binary: readlink /proc/self/exe: no such file or directory\"": "节点返回错误：\"未找到 cmd/tailscale 二进制文件：readlink /proc/self/exe：无该文件或目录\""
+      "Node returned error: \"failed to find cmd/tailscale binary: readlink /proc/self/exe: no such file or directory\"": "节点返回错误：\"未找到 cmd/tailscale 二进制文件：readlink /proc/self/exe：无该文件或目录\"",
+      "Terms of Service": "服务条款",
+      "Privacy Policy": "隐私政策",
+      "Learn more at": "了解更多请访问",
+      "First time?": "首次使用？",
+      "Sign in with Google": "使用Google登录",
+      "Sign in with Microsoft": "使用Microsoft登录",
+      "Sign in with GitHub": "使用GitHub登录",
+      "Sign in with Apple": "使用Apple登录",
+      "Sign in with a passkey": "使用通行证登录",
+      "Sign in": "登录",
+      "or": "或",
+      "Enter your email...": "输入您的邮箱...",
+      "By clicking the buttons above, you acknowledge that you have read, understood, and agree to Tailscale’s": "点击上方按钮即表示您确认已阅读、理解并同意 Tailscale 的",
+      "Error": "错误",
+      "Passkey sign in failed, please try again.": "Passkey 登录失败，请重试。"
+   
     },
     "fuzzy": {
       "From another device on your tailnet, run this command to SSH into {{1}}.": "从您的tailnet上的另一台设备运行此命令以SSH进入 {{1}}。",
