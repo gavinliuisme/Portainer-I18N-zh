@@ -2218,6 +2218,7 @@
   const STORE_BUILTIN_OFF = '__webZhBuiltinOff__';
   const PACK_REPO = 'gavinliuisme/Web-I18N-zh';
   const CATALOG_FILE = 'builtin-packs.json';
+  const STORE_CATALOG = 'webZhCatalog';
   const PACK_VER = '?v=' + encodeURIComponent(VERSION);
   let CATALOG = [];
   let packTicket = 0;
@@ -2460,8 +2461,39 @@
     });
   }
 
+  function readStoredCatalog() {
+    try {
+      if (typeof GM_getValue !== 'function') return null;
+      const v = GM_getValue(STORE_CATALOG, null);
+      if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+      const sha = typeof v.sha === 'string' && /^[0-9a-f]{40}$/i.test(v.sha) ? v.sha.toLowerCase() : '';
+      const list = parseCatalog({ packs: v.packs });
+      if (!sha || !list.length) return null;
+      return { sha: sha, list: list };
+    } catch (e) { return null; }
+  }
+
+  function writeStoredCatalog(sha, list) {
+    if (!sha || !/^[0-9a-f]{40}$/i.test(sha) || !list || !list.length) return;
+    if (typeof GM_setValue !== 'function') return;
+    const packs = [];
+    for (let i = 0; i < list.length; i++) {
+      const p = list[i];
+      packs.push({ id: p.id, file: p.file, title: p.title, hash: p.hash, match: p.match });
+    }
+    try { GM_setValue(STORE_CATALOG, { sha: sha.toLowerCase(), packs: packs }); } catch (e) { }
+  }
+
   function refreshCatalog(done) {
     fetchCommitSha(CATALOG_FILE, function (sha) {
+      if (sha) sha = sha.toLowerCase();
+      const stored = readStoredCatalog();
+      if (sha && stored && stored.sha === sha) {
+        setCatalog(stored.list);
+        syncPackSelect();
+        if (done) done();
+        return;
+      }
       const urls = sha ? packUrlsFor(CATALOG_FILE, sha) : packUrlsFor(CATALOG_FILE, 'main').map(function (url) { return url + PACK_VER; });
       let got = null;
       fetchUrls(urls, function (data) {
@@ -2469,7 +2501,10 @@
         const list = parseCatalog(data);
         if (list.length) got = list;
       }, function () {
-        if (got) setCatalog(got);
+        if (got) {
+          setCatalog(got);
+          if (sha) writeStoredCatalog(sha, got);
+        }
         syncPackSelect();
         if (done) done();
       });
@@ -2836,8 +2871,12 @@
     refreshMenu();
   }
   function mountGate() {
-    const listed = readCatalogResource();
-    if (listed && listed.length) setCatalog(listed);
+    const stored = readStoredCatalog();
+    if (stored) setCatalog(stored.list);
+    else {
+      const listed = readCatalogResource();
+      if (listed && listed.length) setCatalog(listed);
+    }
     if (isSiteJoined()) {
       siteOn = true;
       startFeatures();
