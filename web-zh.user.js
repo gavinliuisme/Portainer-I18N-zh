@@ -4,6 +4,8 @@
 // @version      1.0.4
 // @description  已加入网站的界面汉化：内置词库按网站选择，未翻译文本可收集补译。document-start 注入、绘制前同步替换。
 // @author       bygavin
+// @icon         https://quantil.jsdelivr.net/gh/gavinliuisme/Web-I18N-zh@main/icon.png
+// @icon64       https://quantil.jsdelivr.net/gh/gavinliuisme/Web-I18N-zh@main/icon.png
 // @match        http://*/*
 // @match        https://*/*
 // @run-at       document-start
