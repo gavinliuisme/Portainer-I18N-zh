@@ -88,7 +88,7 @@
       "Enable Tailscale SSH": "启用Tailscale SSH",
       "Set up Tailscale SSH": "设置Tailscale SSH",
       "Last seen": "最后看到",
-      "Managed by": "由...管理",
+      "Managed by": "管理方",
       "OS": "操作系统",
       "OS Version": "操作系统版本",
       "Auto-update": "自动更新",
@@ -1653,7 +1653,8 @@
       "Enter your email...": "输入您的邮箱...",
       "By clicking the buttons above, you acknowledge that you have read, understood, and agree to Tailscale’s": "点击上方按钮即表示您确认已阅读、理解并同意 Tailscale 的",
       "Error": "错误",
-      "Passkey sign in failed, please try again.": "Passkey 登录失败，请重试。"
+      "Passkey sign in failed, please try again.": "Passkey 登录失败，请重试。",
+      "All Machines": "所有机器"
    
     },
     "fuzzy": {
