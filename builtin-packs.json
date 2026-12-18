@@ -4,13 +4,13 @@
       "id": "portainer-zh",
       "file": "portainer-zh-dict.json",
       "title": "Portainer",
-      "hash": "f93dc9f67f4ef4d7e456e3e067e68f5e4362e0bf"
+      "hash": "417741501d1abda43b1c82232c0575eee492d63f"
     },
     {
       "id": "tailscale-zh",
       "file": "tailscale-zh-dict.json",
       "title": "Tailscale",
-      "hash": "f43d373750a4dc056a4cfef97495328769465a55",
+      "hash": "417741501d1abda43b1c82232c0575eee492d63f",
       "match": ["https://console.tailscale.com"]
     }
   ]
