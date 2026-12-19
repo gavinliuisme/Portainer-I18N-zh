@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         网页汉化
 // @namespace    https://github.com/gavinliuisme/Web-I18N-zh
-// @version      1.0.4
+// @version      1.0.5
 // @description  已加入网站的界面汉化：内置词库按网站选择，未翻译文本可收集补译。document-start 注入、绘制前同步替换。
 // @author       bygavin
 // @icon         https://quantil.jsdelivr.net/gh/gavinliuisme/Web-I18N-zh@main/icon.png
@@ -9,7 +9,7 @@
 // @match        http://*/*
 // @match        https://*/*
 // @run-at       document-start
-// @resource     zhPackList https://quantil.jsdelivr.net/gh/gavinliuisme/Web-I18N-zh@main/builtin-packs.json?v=1.0.4
+// @resource     zhPackList https://quantil.jsdelivr.net/gh/gavinliuisme/Web-I18N-zh@main/builtin-packs.json?v=1.0.5
 // @connect      api.github.com
 // @connect      quantil.jsdelivr.net
 // @connect      fastly.jsdelivr.net
@@ -40,7 +40,7 @@
 (function () {
   'use strict';
 
-  const VERSION = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '1.0.4';
+  const VERSION = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '1.0.5';
 
   const DICT = {};
   let packReady = false;
@@ -175,6 +175,11 @@
   const STORE_USER = '__webZhUserDict__';
   const STORE_PENDING = '__webZhPending__';
   const STORE_IGNORE = '__webZhIgnore__';
+  const STORE_ATTR_ON = '__webZhAttrOn__';
+  const STORE_ATTR_NAMES = 'webZhAttrNames';
+  const ATTR_DEFAULTS = ['placeholder', 'title', 'aria-label', 'data-original-title'];
+  const ATTR_BLOCKED = { class: 1, id: 1, style: 1, href: 1, src: 1, srcset: 1, value: 1, action: 1, formaction: 1 };
+  const ATTR_NAME_RE = /^[a-z_][a-z0-9_.:-]*$/;
   const STORE_FAB = '__webZhShowFab__';
   const STORE_COLLECT = '__webZhCollect__';
   const STORE_ZH = '__webZhShowZh__';
@@ -363,6 +368,86 @@
     savePendingTimer = setTimeout(function () { savePendingTimer = 0; savePendingNow(); }, 1000);
   }
 
+  function pendingTime(v) {
+    if (v && typeof v === 'object') return Number(v.t) || 0;
+    return Number(v) || 0;
+  }
+  function pendingAttrList(v) {
+    if (!v || typeof v !== 'object' || !Array.isArray(v.a)) return [];
+    const out = [];
+    for (let i = 0; i < v.a.length; i++) {
+      const n = String(v.a[i] || '').trim().toLowerCase();
+      if (n && out.indexOf(n) === -1) out.push(n);
+    }
+    return out;
+  }
+  function pendingFromText(v) {
+    return !!(v && typeof v === 'object' && v.x);
+  }
+  function packPending(t, attrs, fromText) {
+    const rec = { t: Number(t) || Date.now() };
+    if (attrs && attrs.length) rec.a = attrs.slice();
+    if (fromText) rec.x = 1;
+    return rec;
+  }
+  function readPendingValue(raw) {
+    if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+      return packPending(raw.t, pendingAttrList(raw), !!raw.x);
+    }
+    if (raw && typeof raw === 'object') return null;
+    return Number(raw) || 0;
+  }
+
+  function readAttrNames() {
+    try {
+      if (typeof GM_getValue !== 'function') return [];
+      const v = GM_getValue(STORE_ATTR_NAMES, []);
+      if (!Array.isArray(v)) return [];
+      const out = [];
+      for (let i = 0; i < v.length; i++) {
+        const n = String(v[i] || '').trim().toLowerCase();
+        if (!n || ATTR_DEFAULTS.indexOf(n) !== -1 || out.indexOf(n) !== -1) continue;
+        if (!ATTR_NAME_RE.test(n) || ATTR_BLOCKED[n] || n.indexOf('on') === 0) continue;
+        out.push(n);
+      }
+      return out;
+    } catch (e) { return []; }
+  }
+  function writeAttrNames(list) {
+    try { if (typeof GM_setValue === 'function') GM_setValue(STORE_ATTR_NAMES, list); } catch (e) { }
+  }
+  function readAttrOn() {
+    const v = lsGet(STORE_ATTR_ON);
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return {};
+    return v;
+  }
+  function writeAttrOn(map) { lsSet(STORE_ATTR_ON, map); }
+  function allAttrNames() {
+    return ATTR_DEFAULTS.concat(readAttrNames());
+  }
+  function attrEnabled(name) {
+    const n = String(name || '').trim().toLowerCase();
+    if (!n) return false;
+    const known = allAttrNames();
+    if (known.indexOf(n) === -1) return false;
+    const on = readAttrOn();
+    if (Object.prototype.hasOwnProperty.call(on, n)) return !!on[n];
+    return ATTR_DEFAULTS.indexOf(n) !== -1;
+  }
+  function enabledAttrs() {
+    const names = allAttrNames();
+    const out = [];
+    for (let i = 0; i < names.length; i++) if (attrEnabled(names[i])) out.push(names[i]);
+    return out;
+  }
+  function attrNameError(name) {
+    if (!name) return '名称不能为空';
+    if (!ATTR_NAME_RE.test(name)) return '属性名不合法';
+    if (ATTR_BLOCKED[name] || name.indexOf('on') === 0) return '该属性不能加入';
+    if (ATTR_DEFAULTS.indexOf(name) !== -1 || readAttrNames().indexOf(name) !== -1) return '该属性已存在';
+    return '';
+  }
+
   function loadStores() {
     const u = lsGet(STORE_USER);
     if (u && typeof u === 'object' && !Array.isArray(u)) {
@@ -371,7 +456,10 @@
     const p = lsGet(STORE_PENDING);
     if (p && typeof p === 'object' && !Array.isArray(p)) {
       Object.keys(p).forEach(function (k) {
-        if (k && typeof p[k] !== 'object' && shouldCollect(k)) PENDING.set(k, Number(p[k]) || 0);
+        if (!k || !shouldCollect(k)) return;
+        const rec = readPendingValue(p[k]);
+        if (rec == null) return;
+        PENDING.set(k, rec);
       });
     }
     const g = lsGet(STORE_IGNORE);
@@ -558,18 +646,57 @@
     return false;
   }
 
-  function collectPending(raw, el) {
+  function mergePendingOrigin(key, attrName, fromText) {
+    const cur = PENDING.get(key);
+    const attrs = pendingAttrList(cur);
+    let text = pendingFromText(cur);
+    let changed = false;
+    if (cur && typeof cur !== 'object') {
+      text = true;
+      changed = true;
+    }
+    if (fromText && !text) { text = true; changed = true; }
+    if (attrName && attrs.indexOf(attrName) === -1) { attrs.push(attrName); changed = true; }
+    if (!changed) return;
+    PENDING.set(key, packPending(pendingTime(cur) || Date.now(), attrs, text));
+    scheduleSavePending();
+  }
+
+  function collectPending(raw, el, attrName) {
     if (!collectOn) return;
     const key = norm(raw);
-    if (!key || USER_DICT.has(key) || isIgnoredKey(key) || PENDING.has(key) || !shouldCollect(key)) return;
+    if (!key || USER_DICT.has(key) || isIgnoredKey(key) || !shouldCollect(key)) return;
     if (el && el.nodeType === 1 && isHiddenEl(el)) return;
-    PENDING.set(key, Date.now());
+    if (PENDING.has(key)) {
+      mergePendingOrigin(key, attrName || '', !attrName);
+      return;
+    }
+    PENDING.set(key, packPending(Date.now(), attrName ? [attrName] : [], !attrName));
     if (PENDING.size > PENDING_MAX) {
       let excess = PENDING.size - PENDING_MAX;
       for (const k of PENDING.keys()) { if (excess <= 0) break; PENDING.delete(k); excess--; }
     }
     updateBadge();
     scheduleSavePending();
+  }
+
+  function pruneDisabledPending() {
+    let changed = false;
+    const drop = [];
+    PENDING.forEach(function (v, k) {
+      if (!v || typeof v !== 'object') return;
+      const attrs = pendingAttrList(v);
+      const next = [];
+      for (let i = 0; i < attrs.length; i++) if (attrEnabled(attrs[i])) next.push(attrs[i]);
+      const fromText = pendingFromText(v);
+      if (!next.length && !fromText) { drop.push(k); return; }
+      if (next.length !== attrs.length) {
+        PENDING.set(k, packPending(pendingTime(v), next, fromText));
+        changed = true;
+      }
+    });
+    for (let i = 0; i < drop.length; i++) { PENDING.delete(drop[i]); changed = true; }
+    if (changed) savePendingNow();
   }
 
   function addUserTranslation(en, zh, nosave) {
@@ -582,7 +709,7 @@
     PENDING.delete(k);
     if (WILD_LIST.length) {
       const victims = [];
-      PENDING.forEach(function (ts, pk) { if (wildMatchUser(pk) != null) victims.push(pk); });
+      PENDING.forEach(function (v, pk) { if (wildMatchUser(pk) != null) victims.push(pk); });
       for (let i = 0; i < victims.length; i++) PENDING.delete(victims[i]);
     }
     CACHE.clear();
@@ -786,15 +913,32 @@
     return '/' + segs.join('/');
   }
 
+  function attrEnglish(el, name) {
+    const rec = el.__ptzAttr && el.__ptzAttr[name];
+    if (rec && rec.en != null) return norm(rec.en);
+    const v = el.getAttribute(name);
+    return v ? norm(v) : '';
+  }
+  function elementHasAttrText(el, text) {
+    const names = enabledAttrs();
+    for (let i = 0; i < names.length; i++) {
+      if (el.hasAttribute(names[i]) || (el.__ptzAttr && el.__ptzAttr[names[i]])) {
+        if (attrEnglish(el, names[i]) === text) return true;
+      }
+    }
+    return false;
+  }
   function findTextElement(text) {
     const t = norm(String(text == null ? '' : text));
     if (!t || !document.body) return null;
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT, {
       acceptNode: function (n) {
         if (n.closest && n.closest('.ptz-ui')) return NodeFilter.FILTER_REJECT;
+        if (elementHasAttrText(n, t)) return NodeFilter.FILTER_ACCEPT;
         for (let i = 0; i < n.childNodes.length; i++) {
           const c = n.childNodes[i];
           if (c.nodeType === 3 && norm(c.nodeValue || '') === t) return NodeFilter.FILTER_ACCEPT;
+          if (c.nodeType === 3 && c.__ptzEn != null && norm(c.__ptzEn) === t) return NodeFilter.FILTER_ACCEPT;
         }
         return n.childNodes.length ? NodeFilter.FILTER_SKIP : NodeFilter.FILTER_REJECT;
       }
@@ -884,23 +1028,22 @@
     if (el.closest(SKIP_CLOSEST)) return true;
     return xpathSkipped(el);
   }
-  const ATTRS = ['placeholder', 'title', 'aria-label', 'data-original-title'];
-
   const YAML_SHAPE_RE = /^[a-z0-9_.-]+:(\s|$)/;
   const YAML_LIST_RE = /^-\s+\S/;
 
   function translateAttr(el, name) {
     if (!siteOn || !zhOn) return;
+    if (!attrEnabled(name)) return;
     const v = el.getAttribute(name);
     if (!v || v.length > 500) return;
     if (!/[A-Za-z]/.test(v) && !/\d{1,2}:\d{2}/.test(v)) return;
     if (!el.__ptzAttr) el.__ptzAttr = {};
     if (el.__ptzAttr[name] && el.__ptzAttr[name].zh === v) return;
-    const known = ATTRS.indexOf(name) !== -1;
+    const known = attrEnabled(name);
     const ignored = isIgnoredKey(norm(v));
     const t = lookup(v);
     const body = (!known || ignored) ? t : formatAbsDates(t || v);
-    if (!t && !ignored && !(known && fullyDateText(v))) collectPending(v, el);
+    if (!t && !ignored && !(known && fullyDateText(v))) collectPending(v, el, name);
     if (!body || body === v) return;
     el.__ptzAttr[name] = { en: v, zh: body };
     el.setAttribute(name, body);
@@ -946,11 +1089,7 @@
       if (n.nodeType === 3) {
         if (n.__ptzEn != null) n.nodeValue = n.__ptzEn;
       } else if (n.nodeType === 1 && n.__ptzAttr) {
-        const names = Object.keys(n.__ptzAttr);
-        for (let i = 0; i < names.length; i++) {
-          const rec = n.__ptzAttr[names[i]];
-          if (rec && rec.en != null) n.setAttribute(names[i], rec.en);
-        }
+        restoreAttrEnglish(n, null);
       }
     } while ((n = walker.nextNode()));
   }
@@ -975,7 +1114,10 @@
     let n = walker.root;
     do {
       if (n.nodeType === 3) translateText(n);
-      else for (let i = 0; i < ATTRS.length; i++) if (n.hasAttribute(ATTRS[i])) translateAttr(n, ATTRS[i]);
+      else {
+        const attrs = enabledAttrs();
+        for (let i = 0; i < attrs.length; i++) if (n.hasAttribute(attrs[i])) translateAttr(n, attrs[i]);
+      }
     } while ((n = walker.nextNode()));
   }
 
@@ -1022,16 +1164,54 @@
   const observer = new MutationObserver(scanMutations);
   let observed = false;
 
+  function restoreAttrEnglish(el, onlyDisabled) {
+    if (!el || !el.__ptzAttr) return;
+    const names = Object.keys(el.__ptzAttr);
+    for (let i = 0; i < names.length; i++) {
+      const name = names[i];
+      if (onlyDisabled && attrEnabled(name)) continue;
+      const rec = el.__ptzAttr[name];
+      if (rec && rec.en != null) el.setAttribute(name, rec.en);
+      if (onlyDisabled) delete el.__ptzAttr[name];
+    }
+  }
+  function restoreDisabledAttrs(root) {
+    if (!root) return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT, {
+      acceptNode: function (node) {
+        if (node.closest && node.closest('.ptz-ui')) return NodeFilter.FILTER_REJECT;
+        return NodeFilter.FILTER_ACCEPT;
+      }
+    });
+    let n = walker.currentNode;
+    if (n && n.nodeType === 1) restoreAttrEnglish(n, true);
+    while ((n = walker.nextNode())) restoreAttrEnglish(n, true);
+  }
   function observe() {
     if (observed) return;
     observed = true;
-    observer.observe(document.documentElement || document, {
+    const opt = {
       childList: true,
       subtree: true,
-      characterData: true,
-      attributes: true,
-      attributeFilter: ATTRS
-    });
+      characterData: true
+    };
+    const attrs = enabledAttrs();
+    if (attrs.length) {
+      opt.attributes = true;
+      opt.attributeFilter = attrs;
+    }
+    observer.observe(document.documentElement || document, opt);
+  }
+  function reobserve() {
+    observer.disconnect();
+    observed = false;
+    observe();
+  }
+  function applyAttrRuntime() {
+    restoreDisabledAttrs(document.documentElement);
+    pruneDisabledPending();
+    reobserve();
+    if (zhOn) translateAll();
   }
 
   function translateAll() {
@@ -1059,12 +1239,12 @@
 
   let panelEl = null, fabEl = null, fabIcoEl = null, badgeEl = null, fileInput = null;
   let listScrollEl = null;
-  let searchInputEl = null, packSelectEl = null, packFaceEl = null, packMenuEl = null, packSelectWrap = null, cntPendingEl = null, cntUserEl = null, cntBuiltinEl = null, cntIgnoreEl = null;
+  let searchInputEl = null, searchWrapEl = null, footEl = null, settingsEl = null, packSelectEl = null, packFaceEl = null, packMenuEl = null, packSelectWrap = null, cntPendingEl = null, cntUserEl = null, cntBuiltinEl = null, cntIgnoreEl = null;
   let btnSearchIgnore = null;
   let addRowUserEl = null, addRowIgnoreEl = null, addEnInputEl = null, addZhInputEl = null, addPatInputEl = null;
   let btnClearPendingEl = null, btnIgnoreAllEl = null, btnClearIgnoreEl = null, btnClearDictEl = null;
   let btnClearXpathEl = null;
-  let btnAiTranslateEl = null, btnAiSaveEl = null, btnAiConfigEl = null, aiConfigRowEl = null;
+  let btnAiTranslateEl = null, btnAiSaveEl = null, aiConfigRowEl = null;
   let btnCollectEl = null;
   let btnFabEl = null;
   let btnZhEl = null;
@@ -1088,7 +1268,7 @@
     '.ptz-badge{position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;padding:0 5px;',
     'border-radius:10px;background:#e5484d;color:#fff;font-size:12px;font-weight:600;',
     'display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.4);}',
-    '#ptz-panel{position:fixed;right:22px;bottom:78px;width:480px;max-width:calc(100vw - 44px);',
+    '#ptz-panel{position:fixed;right:22px;bottom:78px;width:560px;max-width:calc(100vw - 44px);',
     'height:640px;max-height:calc(100vh - 110px);background:#171b24;color:#dfe3ea;',
     'border:1px solid #2c3342;border-radius:12px;box-shadow:0 16px 48px rgba(0,0,0,.5);',
     'display:flex;flex-direction:column;font-size:13px;line-height:1.5;overflow:hidden;z-index:2147483601;',
@@ -1132,7 +1312,14 @@
     '#ptz-panel .ptz-pack-menu button.ptz-on{background:#2f7ce1;color:#fff;}',
     '#ptz-panel .ptz-pack-menu button.ptz-on:hover{background:#245bb3;}',
     '#ptz-panel .ptz-search{display:flex;gap:6px;align-items:center;padding:8px 14px;border-bottom:1px solid #232936;}',
+    '#ptz-panel .ptz-search[hidden],#ptz-panel .ptz-list[hidden],#ptz-panel .ptz-foot[hidden],#ptz-panel .ptz-settings[hidden]{display:none!important;}',
     '#ptz-panel .ptz-search .ptz-input{flex:1;min-width:0;box-sizing:border-box;}',
+    '#ptz-panel .ptz-settings{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:10px 14px 14px;}',
+    '#ptz-panel .ptz-set-title{color:#9aa3b2;font-size:12px;margin:4px 0 8px;}',
+    '#ptz-panel .ptz-attr-row{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #232936;}',
+    '#ptz-panel .ptz-attr-name{flex:1;min-width:0;font-family:Consolas,Menlo,monospace;font-size:12px;color:#8ab4f8;word-break:break-all;}',
+    '#ptz-panel .ptz-attr-add{display:flex;gap:6px;margin:10px 0 8px;}',
+    '#ptz-panel .ptz-attr-add .ptz-input{flex:1;min-width:0;}',
     '.ptz-input{flex:1;background:#20262f;border:1px solid #333c4d;border-radius:6px;color:#e8e8e8;',
     'padding:5px 8px;font-size:13px;outline:none;font-family:inherit;min-width:0;}',
     '.ptz-input:focus{border-color:#2f7ce1;}',
@@ -1157,16 +1344,21 @@
     '#ptz-panel .ptz-ai-actions{display:flex;justify-content:center;}',
     '#ptz-panel .ptz-foot{display:flex;gap:8px;align-items:center;padding:8px 14px;border-top:1px solid #2c3342;flex-wrap:wrap;}',
     '#ptz-panel .ptz-foot-end{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;}',
-    '#ptz-hint,#ptz-ask{position:fixed;left:max(22px,calc(100vw - 502px));right:80px;top:calc(100vh - 78px + 8px);z-index:2147483601;box-sizing:border-box;',
+    '#ptz-hint,#ptz-ask{position:fixed;left:max(22px,calc(100vw - 582px));right:80px;top:calc(100vh - 78px + 8px);z-index:2147483601;box-sizing:border-box;',
     'display:flex;align-items:center;gap:8px;background:#171b24;color:#dfe3ea;border:1px solid #2c3342;border-radius:12px;',
     'box-shadow:0 16px 48px rgba(0,0,0,.5);padding:8px 14px;font:13px/1.5 Segoe UI,Microsoft YaHei,sans-serif;}',
     '#ptz-hint{cursor:pointer;}',
     '#ptz-ask{z-index:2147483602;}',
     '#ptz-ask .ptz-ask-msg{flex:1;min-width:0;}',
+    '#ptz-ask .ptz-ask-btns{display:contents;}',
+    '#ptz-ask.ptz-ask-stack{top:auto;bottom:8px;flex-direction:column;align-items:stretch;gap:8px;}',
+    '#ptz-ask.ptz-ask-stack .ptz-ask-msg{flex:none;width:100%;}',
+    '#ptz-ask.ptz-ask-stack .ptz-ask-btns{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;}',
     '#ptz-ask button{width:auto!important;min-width:0!important;height:auto!important;min-height:0!important;margin:0!important;padding:4px 10px!important;',
     'display:inline-flex!important;align-items:center;justify-content:center;flex:0 0 auto!important;float:none!important;box-sizing:border-box!important;',
     'background:#2a3342!important;color:#dfe3ea!important;border:1px solid #3a455a!important;border-radius:6px;font:12px/1.4 Segoe UI,Microsoft YaHei,sans-serif;cursor:pointer;white-space:nowrap;}',
     '#ptz-ask button.ptz-save{background:#245bb3!important;border-color:#2f7ce1!important;}',
+    '#ptz-ask button[hidden]{display:none!important;}',
     '#ptz-hint[hidden],#ptz-ask[hidden]{display:none!important;}',
     '.ptz-empty{padding:40px 20px;text-align:center;color:#7a8394;}',
     '.ptz-more{padding:10px;text-align:center;color:#7a8394;font-size:12px;}',
@@ -1203,25 +1395,40 @@
     if (wait > 0) hintTimer = setTimeout(function () { el.textContent = ''; el.hidden = true; hintTimer = 0; }, wait);
   }
 
-  let askYes = null;
+  let askYes = null, askAlt = null;
   function closeAsk() {
     const el = document.getElementById('ptz-ask');
     if (el) el.hidden = true;
     askYes = null;
+    askAlt = null;
   }
-  function askConfirm(msg, onYes) {
+  function askConfirm(msg, onYes, extra) {
     const el = document.getElementById('ptz-ask');
     const text = el && el.querySelector('.ptz-ask-msg');
     if (!el || !text) return;
     text.textContent = msg;
     askYes = onYes;
+    askAlt = extra && extra.onAlt ? extra.onAlt : null;
+    const yesBtn = el.querySelector('.ptz-ask-yes');
+    const altBtn = el.querySelector('.ptz-ask-alt');
+    const noBtn = el.querySelector('.ptz-ask-no');
+    if (yesBtn) yesBtn.textContent = extra && extra.yesLabel ? extra.yesLabel : '确定';
+    if (altBtn) {
+      altBtn.hidden = !askAlt;
+      altBtn.textContent = extra && extra.altLabel ? extra.altLabel : '';
+    }
+    if (noBtn) noBtn.textContent = extra && extra.noLabel ? extra.noLabel : '取消';
+    el.classList.toggle('ptz-ask-stack', !!askAlt);
     el.hidden = false;
   }
 
   function makePendingRow(en) {
     const row = h('div', 'ptz-row');
     row.dataset.en = en;
-    row.appendChild(h('div', 'ptz-en', en));
+    const enLine = h('div', 'ptz-en', en);
+    const attrNames = pendingAttrList(PENDING.get(en));
+    for (let ai = 0; ai < attrNames.length; ai++) enLine.appendChild(h('span', 'ptz-wtag', attrNames[ai]));
+    row.appendChild(enLine);
     const edit = h('div', 'ptz-edit');
     const input = h('input', 'ptz-input', '');
     input.type = 'text';
@@ -1315,6 +1522,13 @@
     });
     input.addEventListener('keydown', function (e) { if (e.key === 'Enter') btnSave.click(); });
     edit.appendChild(input);
+    if (readAiConfig().key) {
+      const btnTr = h('button', 'ptz-btn ptz-translate', '翻译');
+      btnTr.title = '用智谱只翻译这一条，译文填入输入框，不自动保存';
+      btnTr.disabled = aiBusy;
+      btnTr.addEventListener('click', function () { runAiTranslateOne(en); });
+      edit.appendChild(btnTr);
+    }
     edit.appendChild(btnSave);
     edit.appendChild(btnDel);
     edit.appendChild(btnLoc);
@@ -1563,17 +1777,33 @@
     if (btnClearIgnoreEl) btnClearIgnoreEl.hidden = activeTab !== 'ignore';
     if (btnClearXpathEl) btnClearXpathEl.hidden = activeTab !== 'ignore' || XPATH_IGN.size === 0;
     if (btnClearDictEl) btnClearDictEl.hidden = activeTab !== 'user';
-    if (btnAiTranslateEl) btnAiTranslateEl.hidden = activeTab !== 'pending';
+    const onSettings = activeTab === 'settings';
+    const aiKey = !!readAiConfig().key;
+    if (btnAiTranslateEl) btnAiTranslateEl.hidden = activeTab !== 'pending' || !aiKey;
     if (btnAiSaveEl) btnAiSaveEl.hidden = activeTab !== 'pending';
-    if (btnAiConfigEl) btnAiConfigEl.hidden = activeTab !== 'pending';
-    if (aiConfigRowEl && activeTab !== 'pending') aiConfigRowEl.hidden = true;
     if (packSelectWrap) packSelectWrap.hidden = activeTab !== 'builtin';
     if (packMenuEl && activeTab !== 'builtin') packMenuEl.hidden = true;
+    if (searchWrapEl) searchWrapEl.hidden = onSettings;
+    if (footEl) footEl.hidden = onSettings;
+    if (settingsEl) settingsEl.hidden = !onSettings;
+    listEl.hidden = onSettings;
+    if (onSettings) {
+      if (addRowUserEl) addRowUserEl.hidden = true;
+      if (addRowIgnoreEl) addRowIgnoreEl.hidden = true;
+      if (btnClearPendingEl) btnClearPendingEl.hidden = true;
+      if (btnIgnoreAllEl) btnIgnoreAllEl.hidden = true;
+      if (btnClearIgnoreEl) btnClearIgnoreEl.hidden = true;
+      if (btnClearXpathEl) btnClearXpathEl.hidden = true;
+      if (btnClearDictEl) btnClearDictEl.hidden = true;
+      if (btnSearchIgnore) btnSearchIgnore.hidden = true;
+      renderSettings();
+      return;
+    }
     listEl.textContent = '';
     let entries;
     if (activeTab === 'pending') {
       entries = [];
-      PENDING.forEach(function (ts, k) { if (!q || k.toLowerCase().indexOf(q) !== -1) entries.push([k, ts]); });
+      PENDING.forEach(function (v, k) { if (!q || k.toLowerCase().indexOf(q) !== -1) entries.push([k, pendingTime(v)]); });
       entries.sort(function (a, b) { return b[1] - a[1]; });
     } else if (activeTab === 'user') {
       entries = [];
@@ -1653,7 +1883,7 @@
     btnFabEl.classList.toggle('ptz-off', !fabVisible);
     btnFabEl.title = fabVisible
       ? '右下角悬浮按钮当前显示，点击隐藏（记住选择，可用脚本菜单恢复）'
-      : '右下角悬浮按钮当前隐藏，点击显示（记住选择）；隐藏时可用脚本菜单"打开未翻译管理"打开本面板';
+      : '右下角悬浮按钮当前隐藏，点击显示（记住选择）；隐藏时可用脚本菜单"打开汉化管理"打开本面板';
   }
   function loadFabPref() {
     try { if (localStorage.getItem(STORE_FAB) === '1') fabVisible = true; } catch (e) { }
@@ -1724,7 +1954,7 @@
       try { menuIdJoin = menuApi('加入本站', function () { joinCurrentSite(); }); } catch (e) { menuIdJoin = null; }
       return;
     }
-    try { menuIdOpen = menuApi('打开未翻译管理', function () { openPanelFn(); }); } catch (e) { menuIdOpen = null; }
+    try { menuIdOpen = menuApi('打开汉化管理', function () { openPanelFn(); }); } catch (e) { menuIdOpen = null; }
     try {
       menuIdFab = menuApi(fabVisible ? '悬浮按钮：✓' : '悬浮按钮：✗', function () { setFabVisible(!fabVisible); });
     } catch (e) { menuIdFab = null; }
@@ -1741,8 +1971,19 @@
   }
 
   function exportData() {
+    const local = readLocalPack();
+    const id = siteKey();
+    const cfg = readAiConfig();
+    const brief = cfg.sites && typeof cfg.sites[id] === 'string' ? cfg.sites[id] : '';
     const payload = {
       app: 'web-zh', version: VERSION, exportedAt: new Date().toISOString(),
+      site: {
+        key: id,
+        host: location.host,
+        title: document.title || '',
+        brief: brief
+      },
+      builtin: local ? { id: local.id, title: local.title, ver: local.ver, sha: local.sha } : null,
       userDict: (function () {
         const exact = {}, fuzzy = {};
         USER_DICT.forEach(function (v, k) { if (wildHas(k)) fuzzy[k] = v; else exact[k] = v; });
@@ -1797,7 +2038,8 @@
       Object.keys(data.pending).forEach(function (k) {
         const key = norm(k);
         if (key && !USER_DICT.has(key) && !PENDING.has(key) && shouldCollect(key)) {
-          PENDING.set(key, Number(data.pending[k]) || Date.now());
+          const rec = readPendingValue(data.pending[k]);
+          PENDING.set(key, rec == null ? Date.now() : rec);
           n++;
         }
       });
@@ -1844,7 +2086,7 @@
   function syncFabFace() {
     if (!fabEl || !fabIcoEl) return;
     fabIcoEl.textContent = '译';
-    fabEl.title = '网页汉化 · 未翻译管理';
+    fabEl.title = '网页汉化 · 汉化管理';
     applyFabVisibility();
   }
 
@@ -1884,7 +2126,7 @@
     panelEl.hidden = true;
 
     const head = h('div', 'ptz-head');
-    head.appendChild(h('div', 'ptz-title', '未翻译管理'));
+    head.appendChild(h('div', 'ptz-title', '汉化管理'));
     const headBtns = h('div', 'ptz-head-btns');
     const btnExport = h('button', 'ptz-btn', '导出');
     const btnImport = h('button', 'ptz-btn', '导入');
@@ -1948,14 +2190,19 @@
     tabUser.addEventListener('click', function () { switchTab('user'); });
     tabBuiltin.addEventListener('click', function () { switchTab('builtin'); });
     tabIgnore.addEventListener('click', function () { switchTab('ignore'); });
+    const tabSettings = h('button', '', '设置');
+    tabSettings.dataset.tab = 'settings';
+    tabSettings.addEventListener('click', function () { switchTab('settings'); });
     tabs.appendChild(tabPending);
     tabs.appendChild(tabUser);
     tabs.appendChild(tabBuiltin);
     tabs.appendChild(tabIgnore);
+    tabs.appendChild(tabSettings);
     TAB_BTNS.pending = tabPending;
     TAB_BTNS.user = tabUser;
     TAB_BTNS.builtin = tabBuiltin;
     TAB_BTNS.ignore = tabIgnore;
+    TAB_BTNS.settings = tabSettings;
 
     packSelectWrap = h('div', 'ptz-pack');
     packSelectWrap.hidden = true;
@@ -1976,6 +2223,7 @@
     syncPackSelect();
 
     const searchWrap = h('div', 'ptz-search');
+    searchWrapEl = searchWrap;
     searchInputEl = h('input', 'ptz-input', '');
     searchInputEl.type = 'text';
     searchInputEl.placeholder = '搜索过滤…';
@@ -1994,18 +2242,13 @@
     searchWrap.appendChild(btnSearchIgnore);
 
     const foot = h('div', 'ptz-foot');
+    footEl = foot;
     btnAiTranslateEl = h('button', 'ptz-btn ptz-translate', '全翻译');
     btnAiTranslateEl.title = '用智谱把未翻译条目译成中文，只填入译文框，不自动保存';
     btnAiTranslateEl.addEventListener('click', function () { runAiTranslate(); });
     btnAiSaveEl = h('button', 'ptz-btn ptz-save', '全保存');
     btnAiSaveEl.title = '把已填写译文的未翻译条目存入自定义词库，空译文不保存';
     btnAiSaveEl.addEventListener('click', function () { saveFilledPending(); });
-    btnAiConfigEl = h('button', 'ptz-btn', '配置');
-    btnAiConfigEl.title = '填写智谱 API Key、接口地址和模型';
-    btnAiConfigEl.addEventListener('click', function () {
-      if (!aiConfigRowEl) return;
-      aiConfigRowEl.hidden = !aiConfigRowEl.hidden;
-    });
     const footEnd = h('div', 'ptz-foot-end');
     const hint = h('div', '', '');
     hint.id = 'ptz-hint';
@@ -2015,16 +2258,26 @@
     ask.id = 'ptz-ask';
     ask.hidden = true;
     ask.appendChild(h('span', 'ptz-ask-msg', ''));
-    const askYesBtn = h('button', 'ptz-btn ptz-save', '确定');
-    const askNoBtn = h('button', 'ptz-btn', '取消');
+    const askBtns = h('div', 'ptz-ask-btns');
+    const askYesBtn = h('button', 'ptz-btn ptz-save ptz-ask-yes', '确定');
+    const askAltBtn = h('button', 'ptz-btn ptz-ask-alt', '');
+    askAltBtn.hidden = true;
+    const askNoBtn = h('button', 'ptz-btn ptz-ask-no', '取消');
     askYesBtn.addEventListener('click', function () {
       const fn = askYes;
       closeAsk();
       if (fn) fn();
     });
+    askAltBtn.addEventListener('click', function () {
+      const fn = askAlt;
+      closeAsk();
+      if (fn) fn();
+    });
     askNoBtn.addEventListener('click', closeAsk);
-    ask.appendChild(askYesBtn);
-    ask.appendChild(askNoBtn);
+    askBtns.appendChild(askYesBtn);
+    askBtns.appendChild(askAltBtn);
+    askBtns.appendChild(askNoBtn);
+    ask.appendChild(askBtns);
     btnClearPendingEl = h('button', 'ptz-btn ptz-danger', '清空未翻译');
     btnClearPendingEl.title = '直接清空未翻译列表（不加入忽略，相同文本再次出现会重新收集）';
     btnClearPendingEl.addEventListener('click', function () {
@@ -2078,7 +2331,6 @@
     });
     foot.appendChild(btnAiTranslateEl);
     foot.appendChild(btnAiSaveEl);
-    foot.appendChild(btnAiConfigEl);
     footEnd.appendChild(btnClearPendingEl);
     footEnd.appendChild(btnIgnoreAllEl);
     footEnd.appendChild(btnClearIgnoreEl);
@@ -2131,8 +2383,9 @@
       }
     });
     panelEl.appendChild(listScrollEl);
-    aiConfigRowEl = makeAiConfigRow();
-    panelEl.appendChild(aiConfigRowEl);
+    settingsEl = makeSettingsPage();
+    settingsEl.hidden = true;
+    panelEl.appendChild(settingsEl);
     panelEl.appendChild(foot);
     panelEl.appendChild(fileInput);
 
@@ -2589,9 +2842,95 @@
   function writeAiConfig(cfg) {
     try { if (typeof GM_setValue === 'function') GM_setValue(AI_STORE, cfg); } catch (e) { }
   }
+  function setAttrSwitch(name, on) {
+    const map = readAttrOn();
+    map[name] = !!on;
+    writeAttrOn(map);
+    applyAttrRuntime();
+    renderPanel();
+  }
+  function addAttrName(raw) {
+    const name = String(raw == null ? '' : raw).trim().toLowerCase();
+    const err = attrNameError(name);
+    if (err) { setHint(err); return false; }
+    const list = readAttrNames();
+    list.push(name);
+    writeAttrNames(list);
+    const map = readAttrOn();
+    map[name] = true;
+    writeAttrOn(map);
+    applyAttrRuntime();
+    setHint('已添加属性 ' + name);
+    renderPanel();
+    return true;
+  }
+  function deleteAttrName(name) {
+    askConfirm('删除属性 ' + name + '？其它网站也会去掉这一项。', function () {
+      const list = readAttrNames().filter(function (n) { return n !== name; });
+      writeAttrNames(list);
+      applyAttrRuntime();
+      setHint('已删除属性 ' + name);
+      renderPanel();
+    });
+  }
+  function restoreAttrDefaults() {
+    askConfirm('恢复本站属性默认？四个默认属性会重新启用，手动添加的属性在本站会关掉。', function () {
+      try { localStorage.removeItem(STORE_ATTR_ON); } catch (e) { }
+      applyAttrRuntime();
+      setHint('已恢复本站属性默认');
+      renderPanel();
+    });
+  }
+  function renderSettings() {
+    if (!settingsEl) return;
+    const list = settingsEl.querySelector('.ptz-attr-list');
+    if (!list) return;
+    list.textContent = '';
+    const names = allAttrNames();
+    for (let i = 0; i < names.length; i++) {
+      const name = names[i];
+      const row = h('div', 'ptz-attr-row');
+      row.appendChild(h('div', 'ptz-attr-name', name));
+      const on = attrEnabled(name);
+      const btnOn = h('button', 'ptz-btn ptz-toggle' + (on ? '' : ' ptz-off'), on ? '启用 ✓' : '启用 ✗');
+      btnOn.addEventListener('click', function () { setAttrSwitch(name, !attrEnabled(name)); });
+      row.appendChild(btnOn);
+      if (ATTR_DEFAULTS.indexOf(name) === -1) {
+        const btnDel = h('button', 'ptz-btn ptz-del', '删除');
+        btnDel.addEventListener('click', function () { deleteAttrName(name); });
+        row.appendChild(btnDel);
+      }
+      list.appendChild(row);
+    }
+  }
+  function makeSettingsPage() {
+    const page = h('div', 'ptz-settings', '');
+    page.appendChild(h('div', 'ptz-set-title', '元素属性'));
+    page.appendChild(h('div', 'ptz-attr-list', ''));
+    const add = h('div', 'ptz-attr-add');
+    const input = h('input', 'ptz-input', '');
+    input.type = 'text';
+    input.placeholder = '添加属性名';
+    const btnAdd = h('button', 'ptz-btn ptz-save', '添加');
+    function submitAdd() {
+      if (addAttrName(input.value)) input.value = '';
+    }
+    btnAdd.addEventListener('click', submitAdd);
+    input.addEventListener('keydown', function (e) { if (e.key === 'Enter') submitAdd(); });
+    add.appendChild(input);
+    add.appendChild(btnAdd);
+    page.appendChild(add);
+    const btnReset = h('button', 'ptz-btn', '恢复默认');
+    btnReset.addEventListener('click', restoreAttrDefaults);
+    page.appendChild(btnReset);
+    page.appendChild(h('div', 'ptz-set-title', '智谱'));
+    aiConfigRowEl = makeAiConfigRow();
+    page.appendChild(aiConfigRowEl);
+    return page;
+  }
+
   function makeAiConfigRow() {
     const row = h('div', 'ptz-ai', '');
-    row.hidden = true;
     const keyInput = h('input', 'ptz-input', '');
     keyInput.type = 'password';
     keyInput.placeholder = 'API Key';
@@ -2616,6 +2955,7 @@
       modelInput.value = cfg.model;
       writeAiConfig(cfg);
       setHint(cfg.key ? '已保存智谱配置' : '已保存，但还没有 API Key');
+      renderPanel();
     });
     function aiLine(label, input) {
       const line = h('label', 'ptz-ai-line', '');
@@ -2680,8 +3020,8 @@
   function pendingForAi() {
     const q = (searchInputEl && searchInputEl.value ? searchInputEl.value : '').trim().toLowerCase();
     const rows = [];
-    PENDING.forEach(function (ts, k) {
-      if (!q || k.toLowerCase().indexOf(q) !== -1) rows.push([k, ts]);
+    PENDING.forEach(function (v, k) {
+      if (!q || k.toLowerCase().indexOf(q) !== -1) rows.push([k, pendingTime(v)]);
     });
     rows.sort(function (a, b) { return b[1] - a[1]; });
     const keys = [];
@@ -2712,11 +3052,34 @@
       return next.sites[id];
     }).catch(function () { return ''; });
   }
-  function applyAiBatch(keys, text) {
+  function aiTranslationMap(text) {
     let obj = null;
-    try { obj = parseAiJson(text); } catch (e) { return 0; }
-    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return 0;
+    try { obj = parseAiJson(text); } catch (e) { return null; }
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return null;
     if (obj.translations && typeof obj.translations === 'object' && !Array.isArray(obj.translations)) obj = obj.translations;
+    return obj;
+  }
+  function aiHasUsableTranslation(keys, text, brief) {
+    const obj = aiTranslationMap(text);
+    if (!obj) return false;
+    const siteText = String(brief || '').trim();
+    for (let i = 0; i < keys.length; i++) {
+      const en = keys[i];
+      let zh = obj[en];
+      if (typeof zh !== 'string') zh = obj[String(en).trim()];
+      if (typeof zh !== 'string') continue;
+      zh = zh.trim();
+      if (!zh || zh === en) continue;
+      if (siteText && zh === siteText) continue;
+      if (/^https?:\/\//i.test(zh) || zh.indexOf('当前站点') === 0) continue;
+      return true;
+    }
+    return false;
+  }
+  function applyAiBatch(keys, text, brief) {
+    const obj = aiTranslationMap(text);
+    if (!obj) return 0;
+    const siteText = String(brief || '').trim();
     let n = 0;
     for (let i = 0; i < keys.length; i++) {
       const en = keys[i];
@@ -2725,6 +3088,8 @@
       if (typeof zh !== 'string') continue;
       zh = zh.trim();
       if (!zh || zh === en) continue;
+      if (siteText && zh === siteText) continue;
+      if (/^https?:\/\//i.test(zh) || zh.indexOf('当前站点') === 0) continue;
       AI_DRAFT.set(en, zh.slice(0, 500));
       n++;
     }
@@ -2763,46 +3128,103 @@
       setHint('已保存 ' + n + ' 条有译文的条目');
     } else setHint('没有已填写的译文');
   }
-  function runAiTranslate() {
-    if (aiBusy) return;
-    const cfg = readAiConfig();
-    if (!cfg.key) {
-      if (aiConfigRowEl) aiConfigRowEl.hidden = false;
-      setHint('请先点「配置」填写智谱 API Key');
-      return;
+  function stashPendingInputs() {
+    if (!panelEl) return;
+    const rows = panelEl.querySelectorAll('.ptz-list .ptz-row');
+    for (let i = 0; i < rows.length; i++) {
+      const en = rows[i].dataset.en;
+      if (!en || !PENDING.has(en)) continue;
+      const input = rows[i].querySelector('.ptz-edit .ptz-input');
+      if (!input) continue;
+      const v = input.value.trim();
+      if (v) AI_DRAFT.set(en, v.slice(0, 500));
+      else AI_DRAFT.delete(en);
     }
-    const keys = pendingForAi();
-    if (!keys.length) { setHint('没有可翻译的未翻译条目'); return; }
-    askConfirm('用智谱翻译 ' + keys.length + ' 条？译文只填入输入框，不会自动保存。', function () {
-    aiBusy = true;
-    if (btnAiTranslateEl) btnAiTranslateEl.disabled = true;
+  }
+  function pendingInputText(en) {
+    if (panelEl) {
+      const rows = panelEl.querySelectorAll('.ptz-list .ptz-row');
+      for (let i = 0; i < rows.length; i++) {
+        if (rows[i].dataset.en !== en) continue;
+        const input = rows[i].querySelector('.ptz-edit .ptz-input');
+        if (input) return input.value.trim();
+      }
+    }
+    return AI_DRAFT.has(en) ? String(AI_DRAFT.get(en) || '').trim() : '';
+  }
+  function setAiBusy(on) {
+    aiBusy = !!on;
+    if (btnAiTranslateEl) btnAiTranslateEl.disabled = aiBusy;
+  }
+  function startAiTranslate(keys, one) {
+    const cfg = readAiConfig();
+    setAiBusy(true);
+    stashPendingInputs();
+    renderPanel();
     setHint('正在判断当前站点…', 0);
     ensureSiteBrief(cfg, keys).then(function (brief) {
       const hostLine = '主机：' + location.host + '\n页面标题：' + (document.title || '');
       const siteLine = brief ? ('当前站点：' + brief + '\n' + hostLine) : hostLine;
-      const system = '你把软件界面英文译成简体中文，用词要符合给定站点的界面习惯。只返回一个 JSON 对象，键必须是给出的原文，值是译文。保留原文里的 {{n}}、*、%s 和数字。不要 markdown，不要解释。';
-      setHint('正在翻译 ' + keys.length + ' 条…', 0);
-      const user = siteLine + '\n待译 JSON：\n' + JSON.stringify(keys);
+      const system = '你把软件界面英文译成简体中文，用词要符合给定站点的界面习惯。只返回一个 JSON 对象，键必须是待译 JSON 里的原文，值是译文。不要返回网址、主机名、页面标题或站点介绍。邮箱、网址占位保持原样。保留原文里的 {{n}}、*、%s 和数字。不要 markdown，不要解释。';
+      setHint(one ? '正在翻译这一条…' : ('正在翻译 ' + keys.length + ' 条…'), 0);
+      const user = siteLine + '\n只翻译下面这些原文，不要描述网站。\n待译 JSON：\n' + JSON.stringify(keys);
       const maxTokens = Math.min(8192, Math.max(512, keys.length * 40));
-      aiChatRetry(cfg, [
+      const messages = [
         { role: 'system', content: system },
         { role: 'user', content: user }
-      ], maxTokens).then(function (text) {
-        const filled = applyAiBatch(keys, text);
-        aiBusy = false;
-        if (btnAiTranslateEl) btnAiTranslateEl.disabled = false;
+      ];
+      aiChatRetry(cfg, messages, maxTokens).then(function (text) {
+        if (aiHasUsableTranslation(keys, text, brief)) return text;
+        return aiChat(cfg, messages, maxTokens);
+      }).then(function (text) {
+        const filled = applyAiBatch(keys, text, brief);
+        setAiBusy(false);
         renderPanel();
-        setHint('已填入 ' + filled + ' 条，跳过 ' + (keys.length - filled) + ' 条。核对后点「全保存」', 8000);
+        if (one) setHint(filled ? '已填入这一条，核对后点「保存」' : '这一条没有得到译文', 8000);
+        else setHint('已填入 ' + filled + ' 条，跳过 ' + (keys.length - filled) + ' 条。核对后点「全保存」', 8000);
       }).catch(function () {
-        aiBusy = false;
-        if (btnAiTranslateEl) btnAiTranslateEl.disabled = false;
+        setAiBusy(false);
         setHint('翻译失败');
       });
     }).catch(function () {
-      aiBusy = false;
-      if (btnAiTranslateEl) btnAiTranslateEl.disabled = false;
+      setAiBusy(false);
       setHint('翻译失败');
     });
+  }
+  function runAiTranslateOne(en) {
+    if (aiBusy) return;
+    if (!readAiConfig().key) return;
+    if (!PENDING.has(en)) return;
+    const go = function () { startAiTranslate([en], true); };
+    if (pendingInputText(en)) askConfirm('这条已有译文，是否重新翻译？', go);
+    else go();
+  }
+  function runAiTranslate() {
+    if (aiBusy) return;
+    const cfg = readAiConfig();
+    if (!cfg.key) return;
+    const keys = pendingForAi();
+    if (!keys.length) { setHint('没有可翻译的未翻译条目'); return; }
+    let filledN = 0;
+    for (let i = 0; i < keys.length; i++) if (pendingInputText(keys[i])) filledN++;
+    if (!filledN) {
+      askConfirm('用智谱翻译 ' + keys.length + ' 条？译文只填入输入框，不会自动保存。', function () {
+        startAiTranslate(keys, false);
+      });
+      return;
+    }
+    askConfirm('用智谱翻译 ' + keys.length + ' 条，其中 ' + filledN + ' 条已有译文。译文只填入输入框，不会自动保存。', function () {
+      startAiTranslate(keys, false);
+    }, {
+      yesLabel: '全部重新翻译',
+      altLabel: '只翻译没译文的',
+      noLabel: '取消翻译',
+      onAlt: function () {
+        const empty = [];
+        for (let i = 0; i < keys.length; i++) if (!pendingInputText(keys[i])) empty.push(keys[i]);
+        if (!empty.length) { setHint('没有还没译文的条目'); return; }
+        startAiTranslate(empty, false);
+      }
     });
   }
 
@@ -2830,6 +3252,7 @@
       featuresStarted = true;
       loadPack();
       loadStores();
+      pruneDisabledPending();
       loadFabPref();
       loadCollectPref();
       loadZhPref();
